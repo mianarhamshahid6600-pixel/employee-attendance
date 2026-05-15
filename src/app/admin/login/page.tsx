@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -14,7 +13,7 @@ import { ShieldCheck } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('salifyofficial@gmail.com');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState('0000');
   const [loading, setLoading] = useState(false);
   const { auth } = useAuth();
   const router = useRouter();
@@ -33,7 +32,7 @@ export default function AdminLoginPage() {
       toast({ 
         variant: "destructive", 
         title: "Login failed", 
-        description: error.message || "Invalid credentials." 
+        description: "Invalid credentials. Please ensure you have created this user in the Firebase Console with the password '0000'." 
       });
     } finally {
       setLoading(false);
@@ -48,7 +47,7 @@ export default function AdminLoginPage() {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <CardTitle className="text-2xl font-headline font-bold">Admin Login</CardTitle>
-          <p className="text-sm text-muted-foreground">Access restricted to authorized personnel.</p>
+          <p className="text-sm text-muted-foreground">Log in with your administrator credentials.</p>
         </CardHeader>
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-4">
@@ -72,6 +71,7 @@ export default function AdminLoginPage() {
                 onChange={(e) => setPassword(e.target.value)} 
                 required
               />
+              <p className="text-[10px] text-muted-foreground italic">Note: Password set to 0000 as requested.</p>
             </div>
           </CardContent>
           <CardFooter>
