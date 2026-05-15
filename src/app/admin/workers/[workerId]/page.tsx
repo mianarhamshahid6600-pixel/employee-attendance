@@ -5,11 +5,11 @@ import { useDoc, useFirestore, useCollection } from '@/firebase';
 import { doc, query, collection, where, orderBy } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, User, Wallet, Clock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Calendar, User, Wallet, Clock, AlertTriangle, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, parse, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
+import { format, parse, startOfMonth, endOfMonth, isWithinInterval, differenceInMinutes, isAfter, isBefore } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 
 export default function WorkerDetails() {
@@ -29,6 +29,13 @@ export default function WorkerDetails() {
   }, [firestore, workerId]);
 
   const { data: logs } = useCollection(attendanceQuery);
+
+  const formatDuration = (mins: number) => {
+    if (mins <= 0) return '0m';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
 
   const payrollSummary = useMemo(() => {
     if (!worker || !logs) return null;
@@ -76,15 +83,37 @@ export default function WorkerDetails() {
     }
   };
 
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'on-time': return 'On Time';
-      case 'late': return 'Late';
-      case 'very-late': return 'Very Late';
-      case 'early-departure': return 'Early Shift';
-      case 'absent': return 'Absent';
-      default: return status;
+  const calculateDetailedMetrics = (log: any) => {
+    if (!worker || !log.clockIn) return { lateMins: 0, earlyMins: 0, overtimeMins: 0 };
+
+    const baseDate = parse(log.date, 'yyyy-MM-dd', new Date());
+    const clockInTime = parse(`${log.date} ${log.clockIn}`, 'yyyy-MM-dd HH:mm', new Date());
+    const targetInTime = parse(`${log.date} ${worker.targetClockIn}`, 'yyyy-MM-dd HH:mm', new Date());
+    
+    let lateMins = 0;
+    let earlyMins = 0;
+    let overtimeMins = 0;
+
+    // Late Arrival Calculation
+    if (isAfter(clockInTime, targetInTime)) {
+      lateMins = differenceInMinutes(clockInTime, targetInTime);
+    } 
+    // Early Arrival Calculation
+    else if (isBefore(clockInTime, targetInTime)) {
+      earlyMins = differenceInMinutes(targetInTime, clockInTime);
     }
+
+    // Overtime Calculation
+    if (log.clockOut) {
+      const clockOutTime = parse(`${log.date} ${log.clockOut}`, 'yyyy-MM-dd HH:mm', new Date());
+      const targetOutTime = parse(`${log.date} ${worker.targetClockOut}`, 'yyyy-MM-dd HH:mm', new Date());
+      
+      if (isAfter(clockOutTime, targetOutTime)) {
+        overtimeMins = differenceInMinutes(clockOutTime, targetOutTime);
+      }
+    }
+
+    return { lateMins, earlyMins, overtimeMins };
   };
 
   const getStatusStyle = (status: string) => {
@@ -93,7 +122,6 @@ export default function WorkerDetails() {
       case 'late': return 'bg-orange-500/10 text-orange-500';
       case 'very-late': return 'bg-red-500/10 text-red-500';
       case 'early-departure': return 'bg-yellow-500/10 text-yellow-500';
-      case 'absent': return 'bg-destructive/10 text-destructive';
       default: return 'bg-blue-500/10 text-blue-500';
     }
   };
@@ -171,78 +199,64 @@ export default function WorkerDetails() {
         </Card>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Profile Info */}
-        <div className="space-y-8">
-          <Card className="glass-card h-fit">
-            <CardHeader>
-              <CardTitle className="text-lg font-headline flex items-center gap-2">
-                <User className="w-5 h-5 text-primary" /> Profile Overview
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm font-medium">Monthly Base</span>
-                <span className="font-bold text-green-500">PKR {worker.salary.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm font-medium">Shift Start</span>
-                <span className="font-bold">{formatToAMPM(worker.targetClockIn)}</span>
-              </div>
-              <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm font-medium">Shift End</span>
-                <span className="font-bold">{formatToAMPM(worker.targetClockOut)}</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="glass-card bg-accent/5 border-accent/20">
-            <CardHeader>
-              <CardTitle className="text-sm font-headline">Payroll Engine (PKR)</CardTitle>
-            </CardHeader>
-            <CardContent className="text-[11px] text-muted-foreground space-y-2">
-              <p>• Daily Base: Total Salary ÷ 30 Days</p>
-              <p>• Late Arrival ({'>'}30m): PKR 500 fixed deduction</p>
-              <p>• Very Late ({'>'}60m): PKR 1,000 fixed deduction</p>
-              <p className="pt-2 border-t border-white/5 italic">Deductions are applied per occurrence based on real-time clock-in logs.</p>
-            </CardContent>
-          </Card>
-        </div>
-
+      <div className="grid grid-cols-1 gap-8">
         {/* Attendance History */}
-        <Card className="lg:col-span-2 glass-card">
-          <CardHeader>
+        <Card className="glass-card">
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-lg font-headline flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-accent" /> Shift Log Matrix
+              <Calendar className="w-5 h-5 text-accent" /> Shift Performance Matrix
             </CardTitle>
+            <div className="flex gap-4 text-[10px] uppercase font-bold text-muted-foreground">
+              <div className="flex items-center gap-1"><span className="w-2 h-2 bg-primary rounded-full" /> Early Arrival</div>
+              <div className="flex items-center gap-1"><span className="w-2 h-2 bg-orange-500 rounded-full" /> Late Arrival</div>
+              <div className="flex items-center gap-1"><span className="w-2 h-2 bg-green-500 rounded-full" /> Overtime</div>
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow className="border-white/5 bg-secondary/20">
                   <TableHead>Date</TableHead>
-                  <TableHead>Clock In</TableHead>
-                  <TableHead>Clock Out</TableHead>
+                  <TableHead>Clock In/Out</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-orange-500">Late Duration</TableHead>
+                  <TableHead className="text-primary">Early Arrival</TableHead>
+                  <TableHead className="text-green-500">Overtime</TableHead>
                   <TableHead className="text-right">Worked</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {logs?.map(log => (
-                  <TableRow key={log.id} className="border-white/5 hover:bg-white/[0.02]">
-                    <TableCell className="text-muted-foreground font-medium">{log.date}</TableCell>
-                    <TableCell className="font-mono text-xs">{formatToAMPM(log.clockIn)}</TableCell>
-                    <TableCell className="font-mono text-xs">{formatToAMPM(log.clockOut)}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={`text-[9px] uppercase font-black border-none px-2 py-0.5 ${getStatusStyle(log.status)}`}>
-                        {getStatusLabel(log.status)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-accent text-xs">
-                      {log.workedMinutes ? `${Math.floor(log.workedMinutes / 60)}h ${log.workedMinutes % 60}m` : '--'}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {logs?.map(log => {
+                  const metrics = calculateDetailedMetrics(log);
+                  return (
+                    <TableRow key={log.id} className="border-white/5 hover:bg-white/[0.02]">
+                      <TableCell className="text-muted-foreground font-medium text-xs">{log.date}</TableCell>
+                      <TableCell className="font-mono text-[10px]">
+                        <div className="flex flex-col">
+                          <span>IN: {formatToAMPM(log.clockIn)}</span>
+                          <span className="text-muted-foreground/60">OUT: {log.clockOut ? formatToAMPM(log.clockOut) : '--:--'}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={`text-[9px] uppercase font-black border-none px-2 py-0.5 ${getStatusStyle(log.status)}`}>
+                          {log.status.replace('-', ' ')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-[11px] text-orange-500/80">
+                        {metrics.lateMins > 0 ? formatDuration(metrics.lateMins) : '-'}
+                      </TableCell>
+                      <TableCell className="font-mono text-[11px] text-primary/80">
+                        {metrics.earlyMins > 0 ? formatDuration(metrics.earlyMins) : '-'}
+                      </TableCell>
+                      <TableCell className="font-mono text-[11px] text-green-500/80">
+                        {metrics.overtimeMins > 0 ? formatDuration(metrics.overtimeMins) : '-'}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-accent text-[11px] font-bold">
+                        {log.workedMinutes ? formatDuration(log.workedMinutes) : '--'}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
             {(!logs || logs.length === 0) && (
