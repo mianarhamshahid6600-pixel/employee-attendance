@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -6,7 +5,7 @@ import { useDoc, useFirestore } from '@/firebase';
 import { doc, setDoc, query, collection, where, getDocs, limit, updateDoc } from 'firebase/firestore';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Power, MapPin, Loader2, ArrowLeft, LogOut } from 'lucide-react';
+import { Power, MapPin, Loader2, ArrowLeft, LogOut, Clock } from 'lucide-react';
 import { format, differenceInMinutes, parse, addMinutes, isAfter, isBefore } from 'date-fns';
 import { useState, useEffect, useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
@@ -67,7 +66,7 @@ export default function ClockingPage() {
     const timeStr = format(now, 'HH:mm');
 
     if (!activeRecord) {
-      // Clock In Logic with 30-min grace period as requested
+      // Clock In Logic with 30-min grace period
       const targetTime = parse(worker.targetClockIn, 'HH:mm', now);
       const lateThreshold = addMinutes(targetTime, 30);
       const veryLateThreshold = addMinutes(targetTime, 60);
