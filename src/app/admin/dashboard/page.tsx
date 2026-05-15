@@ -4,7 +4,7 @@ import { useCollection, useFirestore } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, Plus, AlertCircle, Clock, BarChart3, TrendingUp } from 'lucide-react';
+import { Users, Plus, AlertCircle, Clock, BarChart3, TrendingUp, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -46,8 +46,8 @@ export default function AdminDashboard() {
     <div className="p-8 space-y-8">
       <header className="flex justify-between items-center text-left">
         <div>
-          <h1 className="text-3xl font-bold font-headline">Operations Center</h1>
-          <p className="text-muted-foreground">Real-time enterprise overview.</p>
+          <h1 className="text-3xl font-bold font-headline uppercase italic tracking-tighter">Operations <span className="text-primary">Center</span></h1>
+          <p className="text-muted-foreground text-sm font-medium">Real-time enterprise overview.</p>
         </div>
         <div className="flex gap-3">
           <Link href="/admin/analytics">
@@ -56,7 +56,7 @@ export default function AdminDashboard() {
             </Button>
           </Link>
           <Link href="/admin/workers">
-            <Button className="rounded-full shadow-lg shadow-primary/20">
+            <Button className="rounded-full shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90">
               <Plus className="w-4 h-4 mr-2" /> Add Employee
             </Button>
           </Link>
@@ -66,7 +66,7 @@ export default function AdminDashboard() {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Total Staff" value={workers?.length || 0} icon={<Users className="text-primary" />} />
-        <StatCard label="Active Payroll" value={`$${totalPayroll.toLocaleString()}`} icon={<TrendingUp className="text-green-500" />} />
+        <StatCard label="Active Payroll" value={`PKR ${totalPayroll.toLocaleString()}`} icon={<Wallet className="text-green-500" />} />
         <StatCard label="Today's Attendance" value={todayAttendance} icon={<Clock className="text-accent" />} />
         <StatCard label="Late Alerts" value={attendance?.filter(a => a.status === 'late' || a.status === 'very-late').length || 0} icon={<AlertCircle className="text-destructive" />} />
       </div>

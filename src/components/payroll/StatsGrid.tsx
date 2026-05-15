@@ -1,9 +1,8 @@
-
 "use client"
 
 import { Card } from "@/components/ui/card";
 import { usePayrollStore } from "@/app/lib/payroll-store";
-import { Clock, TrendingUp, AlertCircle, DollarSign } from "lucide-react";
+import { Clock, TrendingUp, AlertCircle, Wallet } from "lucide-react";
 
 export function StatsGrid() {
   const { calculateSalary, records } = usePayrollStore();
@@ -12,27 +11,27 @@ export function StatsGrid() {
   const stats = [
     {
       label: "Real-time Pay",
-      value: `$${salary.total.toFixed(2)}`,
-      icon: <DollarSign className="w-5 h-5 text-accent" />,
-      sub: "Current payout projection",
+      value: `PKR ${salary.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+      icon: <Wallet className="w-5 h-5 text-accent" />,
+      sub: "Current month projection",
     },
     {
       label: "Total Worked",
       value: `${(records.reduce((acc, r) => acc + r.workedMinutes, 0) / 60).toFixed(1)}h`,
       icon: <Clock className="w-5 h-5 text-primary" />,
-      sub: "Active sessions this month",
+      sub: "Active sessions recorded",
     },
     {
       label: "Overtime Bonus",
-      value: `+$${salary.overtime.toFixed(2)}`,
+      value: `+PKR ${salary.overtime.toLocaleString()}`,
       icon: <TrendingUp className="w-5 h-5 text-green-400" />,
       sub: "Efficiency incentives",
     },
     {
-      label: "Late Deductions",
-      value: `-$${salary.deductions.toFixed(2)}`,
+      label: "Deductions",
+      value: `-PKR ${salary.deductions.toLocaleString()}`,
       icon: <AlertCircle className="w-5 h-5 text-destructive" />,
-      sub: "Attendance penalties",
+      sub: "Late attendance penalties",
     },
   ];
 

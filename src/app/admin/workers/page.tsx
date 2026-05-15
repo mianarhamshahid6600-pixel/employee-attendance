@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Search, DollarSign, Clock, Loader2, Key } from 'lucide-react';
+import { Plus, Search, Wallet, Clock, Loader2, Key } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -30,7 +30,7 @@ export default function WorkersManagement() {
     name: '',
     email: '',
     password: '',
-    salary: 3000,
+    salary: 45000,
     targetClockIn: '09:00',
     targetClockOut: '17:00'
   });
@@ -53,7 +53,7 @@ export default function WorkersManagement() {
       .then(() => {
         toast({ title: "Employee Enrolled", description: `${newWorker.name} can now log in.` });
         setIsAddOpen(false);
-        setNewWorker({ name: '', email: '', password: '', salary: 3000, targetClockIn: '09:00', targetClockOut: '17:00' });
+        setNewWorker({ name: '', email: '', password: '', salary: 45000, targetClockIn: '09:00', targetClockOut: '17:00' });
       })
       .catch(async (err) => {
         const error = new FirestorePermissionError({
@@ -81,17 +81,17 @@ export default function WorkersManagement() {
     <div className="p-8 space-y-8">
       <header className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold font-headline">Employee Directory</h1>
-          <p className="text-muted-foreground">Manage contracts, access, and schedules.</p>
+          <h1 className="text-3xl font-bold font-headline uppercase italic tracking-tighter">Employee <span className="text-primary">Directory</span></h1>
+          <p className="text-muted-foreground text-sm font-medium">Manage contracts, access, and schedules.</p>
         </div>
         <div className="flex gap-4">
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-primary text-white"><Plus className="w-4 h-4 mr-2" /> Enroll Worker</Button>
+              <Button className="bg-primary text-white hover:bg-primary/90 rounded-lg"><Plus className="w-4 h-4 mr-2" /> Enroll Worker</Button>
             </DialogTrigger>
             <DialogContent className="glass-card sm:max-w-[425px]">
               <DialogHeader>
-                <DialogTitle>New Employee Enrollment</DialogTitle>
+                <DialogTitle className="font-headline italic uppercase tracking-tighter">New Employee Enrollment</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleAdd} className="space-y-4">
                 <div className="space-y-2">
@@ -111,7 +111,7 @@ export default function WorkersManagement() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Monthly Salary ($)</Label>
+                    <Label>Monthly Salary (PKR)</Label>
                     <Input type="number" required value={newWorker.salary} onChange={e => setNewWorker({...newWorker, salary: Number(e.target.value)})} />
                   </div>
                   <div className="space-y-2">
@@ -123,7 +123,7 @@ export default function WorkersManagement() {
                   <Label>Shift End</Label>
                   <Input type="time" required value={newWorker.targetClockOut} onChange={e => setNewWorker({...newWorker, targetClockOut: e.target.value})} />
                 </div>
-                <Button type="submit" className="w-full" disabled={loadingAction}>
+                <Button type="submit" className="w-full bg-primary font-bold" disabled={loadingAction}>
                   {loadingAction ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                   Create Employee Record
                 </Button>
@@ -151,7 +151,7 @@ export default function WorkersManagement() {
           ) : (
             <Table>
               <TableHeader>
-                <TableRow className="border-white/5">
+                <TableRow className="border-white/5 bg-secondary/20">
                   <TableHead>Employee</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Salary</TableHead>
@@ -166,7 +166,7 @@ export default function WorkersManagement() {
                     <TableCell className="text-muted-foreground">{worker.email}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1 text-green-500 font-medium">
-                        <DollarSign className="w-3 h-3" />
+                        <span className="text-[10px] font-bold">PKR</span>
                         {worker.salary.toLocaleString()}
                       </div>
                     </TableCell>

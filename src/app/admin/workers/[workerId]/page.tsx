@@ -5,7 +5,7 @@ import { useDoc, useFirestore, useCollection } from '@/firebase';
 import { doc, query, collection, where, orderBy } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, User, DollarSign, Clock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Calendar, User, Wallet, Clock, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -43,24 +43,23 @@ export default function WorkerDetails() {
     });
 
     const daysWorked = monthlyLogs.length;
-    const lates = monthlyLogs.filter(log => log.status === 'late' || log.status === 'very-late').length;
     
     // Financial Logic:
-    // Assume 22 standard working days per month for salary pro-rating
+    // PKR Calculations based on PKR currency
     const standardWorkingDays = 22;
-    const dailyRate = worker.salary / standardWorkingDays;
+    const dailyRate = (worker.salary || 0) / standardWorkingDays;
     const baseEarned = dailyRate * daysWorked;
     
-    // Penalties: $10 for Late, $25 for Very Late
+    // Penalties adjusted for PKR
     const latePenaltyCount = monthlyLogs.filter(log => log.status === 'late').length;
     const veryLatePenaltyCount = monthlyLogs.filter(log => log.status === 'very-late').length;
-    const totalDeductions = (latePenaltyCount * 10) + (veryLatePenaltyCount * 25);
+    const totalDeductions = (latePenaltyCount * 500) + (veryLatePenaltyCount * 1000);
     
     const netSalary = Math.max(0, baseEarned - totalDeductions);
 
     return {
       daysWorked,
-      lates,
+      lates: latePenaltyCount + veryLatePenaltyCount,
       baseEarned,
       totalDeductions,
       netSalary,
@@ -97,8 +96,8 @@ export default function WorkerDetails() {
           <Button variant="ghost" size="icon"><ArrowLeft className="w-5 h-5" /></Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-bold font-headline">{worker.name}</h1>
-          <p className="text-muted-foreground">{worker.email}</p>
+          <h1 className="text-3xl font-bold font-headline uppercase italic tracking-tighter">{worker.name}</h1>
+          <p className="text-muted-foreground text-sm">{worker.email}</p>
         </div>
       </header>
 
@@ -107,14 +106,14 @@ export default function WorkerDetails() {
         <Card className="glass-card border-primary/20 bg-primary/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs uppercase text-muted-foreground flex items-center gap-2">
-              <DollarSign className="w-3 h-3" /> Monthly Earnings
+              <Wallet className="w-3 h-3" /> Monthly Earnings
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black font-headline text-primary">
-              ${payrollSummary?.netSalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              PKR {payrollSummary?.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Based on {payrollSummary?.daysWorked} days worked in {payrollSummary?.currentMonth}</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Net payout for {payrollSummary?.currentMonth}</p>
           </CardContent>
         </Card>
 
@@ -142,21 +141,21 @@ export default function WorkerDetails() {
             <div className="text-2xl font-black font-headline text-orange-500">
               {payrollSummary?.lates}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Affecting total payout</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Impacted salary calculation</p>
           </CardContent>
         </Card>
 
         <Card className="glass-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs uppercase text-muted-foreground flex items-center gap-2">
-              <Clock className="w-3 h-3" /> Deductions
+              <Clock className="w-3 h-3" /> Penalties
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black font-headline text-destructive">
-              -${payrollSummary?.totalDeductions.toFixed(2)}
+              -PKR {payrollSummary?.totalDeductions.toLocaleString()}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Late & Very Late penalties</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Total deductions applied</p>
           </CardContent>
         </Card>
       </section>
@@ -172,33 +171,29 @@ export default function WorkerDetails() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm">Contract Salary</span>
-                <span className="font-bold text-green-500">${worker.salary.toLocaleString()}</span>
+                <span className="text-muted-foreground text-sm font-medium">Monthly Basic</span>
+                <span className="font-bold text-green-500">PKR {worker.salary.toLocaleString()}</span>
               </div>
               <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm">Shift Start</span>
+                <span className="text-muted-foreground text-sm font-medium">Shift Start</span>
                 <span className="font-bold">{formatToAMPM(worker.targetClockIn)}</span>
               </div>
               <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm">Shift End</span>
+                <span className="text-muted-foreground text-sm font-medium">Shift End</span>
                 <span className="font-bold">{formatToAMPM(worker.targetClockOut)}</span>
-              </div>
-              <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm">Employee ID</span>
-                <span className="font-mono text-xs">{worker.id}</span>
               </div>
             </CardContent>
           </Card>
 
           <Card className="glass-card bg-accent/5 border-accent/20">
             <CardHeader>
-              <CardTitle className="text-sm font-headline">Payroll Formula</CardTitle>
+              <CardTitle className="text-sm font-headline">Payroll Rules (PKR)</CardTitle>
             </CardHeader>
             <CardContent className="text-[11px] text-muted-foreground space-y-2">
-              <p>• Base Daily Rate: (Monthly Salary / 22 working days)</p>
-              <p>• Late Penalty: $10.00 deduction</p>
-              <p>• Very Late Penalty: $25.00 deduction</p>
-              <p className="pt-2 italic">Net Salary = (Daily Rate × Days Worked) - Total Penalties</p>
+              <p>• Daily Rate: (Monthly Salary / 22)</p>
+              <p>• Late Penalty: PKR 500 deduction</p>
+              <p>• Very Late Penalty: PKR 1,000 deduction</p>
+              <p className="pt-2 italic border-t border-white/5 mt-2">Calculated based on active logs.</p>
             </CardContent>
           </Card>
         </div>
