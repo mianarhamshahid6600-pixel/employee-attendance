@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Power, MapPin, Loader2, ArrowLeft, LogOut, Clock } from 'lucide-react';
 import { format, differenceInMinutes, parse, addMinutes, isAfter, isBefore } from 'date-fns';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -28,34 +28,42 @@ export default function ClockingPage() {
 
   const { data: worker } = useDoc(workerDocRef);
 
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const fetchTodayRecord = useCallback(async () => {
+    if (!firestore || !workerId) return;
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const q = query(
+      collection(firestore, 'attendance'),
+      where('employeeId', '==', workerId),
+      where('date', '==', todayStr),
+      limit(1)
+    );
+    try {
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        setActiveRecord({ id: snap.docs[0].id, ...snap.docs[0].data() });
+      } else {
+        setActiveRecord(null);
+      }
+    } catch (err) {
+      console.error("Error fetching record:", err);
+    }
+  }, [firestore, workerId]);
 
   useEffect(() => {
-    const fetchTodayRecord = async () => {
-      if (!firestore || !workerId) return;
-      const todayStr = format(new Date(), 'yyyy-MM-dd');
-      const q = query(
-        collection(firestore, 'attendance'),
-        where('employeeId', '==', workerId),
-        where('date', '==', todayStr),
-        limit(1)
-      );
-      try {
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          setActiveRecord({ id: snap.docs[0].id, ...snap.docs[0].data() });
-        } else {
-          setActiveRecord(null);
-        }
-      } catch (err) {
-        console.error("Error fetching record:", err);
+    const timer = setInterval(() => {
+      const now = new Date();
+      // Check if date has rolled over since last tick
+      if (format(now, 'yyyy-MM-dd') !== format(currentTime, 'yyyy-MM-dd')) {
+        fetchTodayRecord();
       }
-    };
+      setCurrentTime(now);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [currentTime, fetchTodayRecord]);
+
+  useEffect(() => {
     fetchTodayRecord();
-  }, [firestore, workerId]);
+  }, [fetchTodayRecord]);
 
   const handleClock = async () => {
     if (!firestore || !worker || !workerId) return;
@@ -72,7 +80,6 @@ export default function ClockingPage() {
       const veryLateThreshold = addMinutes(targetTime, 60);
 
       let status = 'on-time';
-      // User Logic: if after 30 mins (3:31 if target is 3:00) mark as late
       if (isAfter(now, veryLateThreshold)) {
         status = 'very-late';
       } else if (isAfter(now, lateThreshold)) {
@@ -108,7 +115,7 @@ export default function ClockingPage() {
         .finally(() => setLoading(false));
     } else if (!activeRecord.clockOut) {
       // Clock Out
-      const workedMins = differenceInMinutes(now, parse(`${todayStr} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date()));
+      const workedMins = differenceInMinutes(now, parse(`${activeRecord.date} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date()));
       const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
       
       let status = activeRecord.status;
