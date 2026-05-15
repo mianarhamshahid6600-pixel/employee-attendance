@@ -1,0 +1,48 @@
+
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Details for a worker managed by the admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "salary": { "type": "number", "description": "Base monthly salary" },
+        "targetClockIn": { "type": "string", "description": "Expected clock-in time (HH:mm)" },
+        "targetClockOut": { "type": "string", "description": "Expected clock-out time (HH:mm)" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "salary", "targetClockIn", "targetClockOut"]
+    },
+    "AttendanceRecord": {
+      "title": "Attendance Record",
+      "description": "Daily clock-in/out records for an employee.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "date": { "type": "string", "description": "Date of record (YYYY-MM-DD)" },
+        "clockIn": { "type": "string", "description": "Actual clock-in time (ISO or HH:mm)" },
+        "clockOut": { "type": "string", "description": "Actual clock-out time (ISO or HH:mm)" },
+        "status": { "type": "string", "enum": ["on-time", "late", "early-departure", "overtime"] },
+        "workedMinutes": { "type": "number" }
+      },
+      "required": ["employeeId", "date", "clockIn"]
+    }
+  },
+  "auth": {
+    "providers": ["password"]
+  },
+  "firestore": {
+    "/employees/{employeeId}": {
+      "schema": "Employee",
+      "description": "Worker profiles."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": "AttendanceRecord",
+      "description": "Daily logs for all workers."
+    }
+  }
+}
