@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -79,14 +78,13 @@ export default function WorkersManagement() {
   const filteredWorkers = workers?.filter(w => w.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="min-h-screen bg-background p-8 space-y-8">
-      <header className="flex justify-between items-center max-w-7xl mx-auto">
+    <div className="p-8 space-y-8">
+      <header className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold font-headline">Employee Directory</h1>
           <p className="text-muted-foreground">Manage contracts, access, and schedules.</p>
         </div>
         <div className="flex gap-4">
-          <Link href="/admin/dashboard"><Button variant="outline">Back to Dashboard</Button></Link>
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
               <Button className="bg-primary text-white"><Plus className="w-4 h-4 mr-2" /> Enroll Worker</Button>
@@ -135,7 +133,7 @@ export default function WorkersManagement() {
         </div>
       </header>
 
-      <Card className="max-w-7xl mx-auto glass-card">
+      <Card className="glass-card">
         <CardHeader>
           <div className="flex items-center gap-4 bg-background/50 p-2 rounded-lg border border-white/5">
             <Search className="w-4 h-4 text-muted-foreground" />
@@ -188,7 +186,7 @@ export default function WorkersManagement() {
               </TableBody>
             </Table>
           )}
-          {filteredWorkers?.length === 0 && !loading && (
+          {!loading && (!filteredWorkers || filteredWorkers.length === 0) && (
             <div className="py-20 text-center text-muted-foreground italic">No workers found.</div>
           )}
         </CardContent>

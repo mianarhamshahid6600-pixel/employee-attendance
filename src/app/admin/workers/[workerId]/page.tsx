@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams } from 'next/navigation';
@@ -52,7 +51,7 @@ export default function WorkerDetails() {
   if (!worker) return <div className="p-20 text-center">Loading employee file...</div>;
 
   return (
-    <div className="min-h-screen bg-background p-8 space-y-8 max-w-7xl mx-auto">
+    <div className="p-8 space-y-8">
       <header className="flex items-center gap-4">
         <Link href="/admin/workers">
           <Button variant="ghost" size="icon"><ArrowLeft className="w-5 h-5" /></Button>
@@ -125,7 +124,7 @@ export default function WorkerDetails() {
                 ))}
               </TableBody>
             </Table>
-            {logs?.length === 0 && (
+            {(!logs || logs.length === 0) && (
               <div className="py-20 text-center text-muted-foreground italic">No history found for this employee.</div>
             )}
           </CardContent>
