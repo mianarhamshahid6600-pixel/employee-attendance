@@ -29,7 +29,11 @@ export default function RootLayout({
         <FirebaseClientProvider>
           {loading && (
             <div className="fixed top-0 left-0 right-0 z-[500] h-1.5">
-              <Progress value={undefined} className="h-full rounded-none bg-primary/20" />
+              <Progress 
+                value={undefined} 
+                className="h-full rounded-none bg-white/10" 
+                indicatorClassName="bg-white"
+              />
             </div>
           )}
           {children}
