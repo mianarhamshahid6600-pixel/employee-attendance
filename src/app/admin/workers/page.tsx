@@ -1,19 +1,21 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, doc, setDoc, query, orderBy } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Users, Search, DollarSign, Clock, Loader2 } from 'lucide-react';
+import { Plus, Search, DollarSign, Clock, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { format, parse } from 'date-fns';
 
 export default function WorkersManagement() {
   const firestore = useFirestore();
@@ -62,6 +64,15 @@ export default function WorkersManagement() {
         errorEmitter.emit('permission-error', error);
       })
       .finally(() => setLoadingAction(false));
+  };
+
+  const formatToAMPM = (timeStr: string) => {
+    if (!timeStr) return '--:--';
+    try {
+      return format(parse(timeStr, 'HH:mm', new Date()), 'hh:mm a');
+    } catch (e) {
+      return timeStr;
+    }
   };
 
   const filteredWorkers = workers?.filter(w => w.name.toLowerCase().includes(search.toLowerCase()));
@@ -156,7 +167,7 @@ export default function WorkersManagement() {
                     <TableCell>
                       <div className="flex items-center gap-1 text-muted-foreground text-xs">
                         <Clock className="w-3 h-3" />
-                        {worker.targetClockIn} - {worker.targetClockOut}
+                        {formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">

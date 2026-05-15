@@ -6,10 +6,11 @@ import { useDoc, useFirestore, useCollection } from '@/firebase';
 import { doc, query, collection, where, orderBy } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, DollarSign, Clock, User } from 'lucide-react';
+import { ArrowLeft, Calendar, User } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format, parse } from 'date-fns';
 
 export default function WorkerDetails() {
   const { workerId } = useParams();
@@ -28,6 +29,25 @@ export default function WorkerDetails() {
   }, [firestore, workerId]);
 
   const { data: logs } = useCollection(attendanceQuery);
+
+  const formatToAMPM = (timeStr: string) => {
+    if (!timeStr) return '--:--';
+    try {
+      return format(parse(timeStr, 'HH:mm', new Date()), 'hh:mm a');
+    } catch (e) {
+      return timeStr;
+    }
+  };
+
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case 'on-time': return 'bg-green-500/10 text-green-500';
+      case 'late': return 'bg-orange-500/10 text-orange-500';
+      case 'very-late': return 'bg-red-500/10 text-red-500';
+      case 'early-departure': return 'bg-yellow-500/10 text-yellow-500';
+      default: return 'bg-blue-500/10 text-blue-500';
+    }
+  };
 
   if (!worker) return <div className="p-20 text-center">Loading employee file...</div>;
 
@@ -59,11 +79,11 @@ export default function WorkerDetails() {
               </div>
               <div className="flex justify-between p-3 rounded-lg bg-secondary/30">
                 <span className="text-muted-foreground text-sm">Shift Start</span>
-                <span className="font-bold">{worker.targetClockIn}</span>
+                <span className="font-bold">{formatToAMPM(worker.targetClockIn)}</span>
               </div>
               <div className="flex justify-between p-3 rounded-lg bg-secondary/30">
                 <span className="text-muted-foreground text-sm">Shift End</span>
-                <span className="font-bold">{worker.targetClockOut}</span>
+                <span className="font-bold">{formatToAMPM(worker.targetClockOut)}</span>
               </div>
             </div>
           </CardContent>
@@ -91,15 +111,11 @@ export default function WorkerDetails() {
                 {logs?.map(log => (
                   <TableRow key={log.id} className="border-white/5">
                     <TableCell className="text-muted-foreground font-medium">{log.date}</TableCell>
-                    <TableCell className="font-mono">{log.clockIn}</TableCell>
-                    <TableCell className="font-mono">{log.clockOut || '--:--'}</TableCell>
+                    <TableCell className="font-mono">{formatToAMPM(log.clockIn)}</TableCell>
+                    <TableCell className="font-mono">{formatToAMPM(log.clockOut)}</TableCell>
                     <TableCell>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                        log.status === 'late' ? 'bg-orange-500/10 text-orange-500' : 
-                        log.status === 'early-departure' ? 'bg-yellow-500/10 text-yellow-500' :
-                        'bg-green-500/10 text-green-500'
-                      }`}>
-                        {log.status}
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${getStatusStyle(log.status)}`}>
+                        {log.status.replace('-', ' ')}
                       </span>
                     </TableCell>
                     <TableCell className="text-right font-mono text-accent">

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useAuth, useCollection, useFirestore } from '@/firebase';
@@ -9,7 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { format } from 'date-fns';
+import { format, parse } from 'date-fns';
 
 export default function AdminDashboard() {
   const { auth } = useAuth();
@@ -17,7 +18,7 @@ export default function AdminDashboard() {
   const firestore = useFirestore();
 
   const workersQuery = useMemo(() => firestore ? query(collection(firestore, 'employees'), orderBy('createdAt', 'desc')) : null, [firestore]);
-  const attendanceQuery = useMemo(() => firestore ? query(collection(firestore, 'attendance'), orderBy('date', 'desc'), limit(10)) : null, [firestore]);
+  const attendanceQuery = useMemo(() => firestore ? query(collection(firestore, 'attendance'), orderBy('date', 'desc'), limit(15)) : null, [firestore]);
 
   const { data: workers } = useCollection(workersQuery);
   const { data: attendance } = useCollection(attendanceQuery);
@@ -25,6 +26,25 @@ export default function AdminDashboard() {
   const totalPayroll = workers?.reduce((acc, w) => acc + (w.salary || 0), 0) || 0;
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const todayAttendance = attendance?.filter(a => a.date === todayStr).length || 0;
+
+  const formatToAMPM = (timeStr: string) => {
+    if (!timeStr) return '--:--';
+    try {
+      return format(parse(timeStr, 'HH:mm', new Date()), 'hh:mm a');
+    } catch (e) {
+      return timeStr;
+    }
+  };
+
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case 'on-time': return 'bg-green-500/10 text-green-500';
+      case 'late': return 'bg-orange-500/10 text-orange-500';
+      case 'very-late': return 'bg-red-500/10 text-red-500';
+      case 'early-departure': return 'bg-yellow-500/10 text-yellow-500';
+      default: return 'bg-blue-500/10 text-blue-500';
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -80,7 +100,7 @@ export default function AdminDashboard() {
           <StatCard label="Total Staff" value={workers?.length || 0} icon={<Users className="text-primary" />} />
           <StatCard label="Active Payroll" value={`$${totalPayroll.toLocaleString()}`} icon={<TrendingUp className="text-green-500" />} />
           <StatCard label="Today's Attendance" value={todayAttendance} icon={<Clock className="text-accent" />} />
-          <StatCard label="Late Alerts" value={attendance?.filter(a => a.status === 'late').length || 0} icon={<AlertCircle className="text-destructive" />} />
+          <StatCard label="Late Alerts" value={attendance?.filter(a => a.status === 'late' || a.status === 'very-late').length || 0} icon={<AlertCircle className="text-destructive" />} />
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
@@ -92,7 +112,7 @@ export default function AdminDashboard() {
             <CardContent>
               <div className="space-y-4">
                 {attendance?.length === 0 ? (
-                  <div className="py-8 text-center text-muted-foreground italic">No clocking activity recorded today.</div>
+                  <div className="py-8 text-center text-muted-foreground italic">No clocking activity recorded.</div>
                 ) : (
                   attendance?.map(log => {
                     const worker = workers?.find(w => w.id === log.employeeId);
@@ -104,16 +124,12 @@ export default function AdminDashboard() {
                           </Avatar>
                           <div>
                             <p className="text-sm font-semibold">{worker?.name || 'Unknown Worker'}</p>
-                            <p className="text-[10px] text-muted-foreground">{log.date} at {log.clockIn}</p>
+                            <p className="text-[10px] text-muted-foreground">{log.date} at {formatToAMPM(log.clockIn)}</p>
                           </div>
                         </div>
                         <div className="text-right">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                            log.status === 'late' ? 'bg-orange-500/10 text-orange-500' : 
-                            log.status === 'early-departure' ? 'bg-yellow-500/10 text-yellow-500' :
-                            'bg-green-500/10 text-green-500'
-                          }`}>
-                            {log.status}
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${getStatusStyle(log.status)}`}>
+                            {log.status.replace('-', ' ')}
                           </span>
                         </div>
                       </div>

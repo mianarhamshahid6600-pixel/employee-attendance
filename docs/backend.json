@@ -26,7 +26,7 @@
         "date": { "type": "string", "description": "Date of record (YYYY-MM-DD)" },
         "clockIn": { "type": "string", "description": "Actual clock-in time (ISO or HH:mm)" },
         "clockOut": { "type": "string", "description": "Actual clock-out time (ISO or HH:mm)" },
-        "status": { "type": "string", "enum": ["on-time", "late", "early-departure", "overtime"] },
+        "status": { "type": "string", "enum": ["on-time", "late", "very-late", "early-departure", "overtime"] },
         "workedMinutes": { "type": "number" }
       },
       "required": ["employeeId", "date", "clockIn"]

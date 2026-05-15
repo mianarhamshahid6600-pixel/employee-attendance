@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -6,7 +7,7 @@ import { doc, setDoc, query, collection, where, getDocs, limit, updateDoc } from
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Power, MapPin, Loader2, ArrowLeft } from 'lucide-react';
-import { format, differenceInMinutes } from 'date-fns';
+import { format, differenceInMinutes, parse, addMinutes, isAfter } from 'date-fns';
 import { useState, useEffect, useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -66,10 +67,20 @@ export default function ClockingPage() {
     const timeStr = format(now, 'HH:mm');
 
     if (!activeRecord) {
-      // Clock In
+      // Clock In Logic with 30-min grace period
+      const targetTime = parse(worker.targetClockIn, 'HH:mm', now);
+      const graceTime = addMinutes(targetTime, 30);
+      const veryLateThreshold = addMinutes(targetTime, 60);
+
+      let status = 'on-time';
+      if (isAfter(now, veryLateThreshold)) {
+        status = 'very-late';
+      } else if (isAfter(now, graceTime)) {
+        status = 'late';
+      }
+
       const newRecordId = Math.random().toString(36).substr(2, 9);
       const newRecordRef = doc(firestore, 'attendance', newRecordId);
-      const status = timeStr > worker.targetClockIn ? 'late' : 'on-time';
       
       const data = {
         id: newRecordId,
@@ -84,7 +95,7 @@ export default function ClockingPage() {
       setDoc(newRecordRef, data)
         .then(() => {
           setActiveRecord(data);
-          toast({ title: "Clocked In", description: `Recorded at ${timeStr}` });
+          toast({ title: "Clocked In", description: `Recorded at ${format(now, 'hh:mm a')}` });
         })
         .catch(async (err) => {
           const error = new FirestorePermissionError({
@@ -97,8 +108,14 @@ export default function ClockingPage() {
         .finally(() => setLoading(false));
     } else if (!activeRecord.clockOut) {
       // Clock Out
-      const workedMins = differenceInMinutes(now, new Date(`${todayStr}T${activeRecord.clockIn}`));
-      const status = timeStr < worker.targetClockOut ? 'early-departure' : (activeRecord.status === 'late' ? 'late' : 'on-time');
+      const workedMins = differenceInMinutes(now, parse(`${todayStr} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date()));
+      const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
+      
+      let status = activeRecord.status;
+      if (isAfter(targetOut, now)) {
+        status = 'early-departure';
+      }
+
       const recordRef = doc(firestore, 'attendance', activeRecord.id);
       const updateData = {
         clockOut: timeStr,
@@ -109,7 +126,7 @@ export default function ClockingPage() {
       updateDoc(recordRef, updateData)
         .then(() => {
           setActiveRecord({ ...activeRecord, ...updateData });
-          toast({ title: "Clocked Out", description: `Session ended at ${timeStr}` });
+          toast({ title: "Clocked Out", description: `Session ended at ${format(now, 'hh:mm a')}` });
         })
         .catch(async (err) => {
           const error = new FirestorePermissionError({
@@ -120,6 +137,15 @@ export default function ClockingPage() {
           errorEmitter.emit('permission-error', error);
         })
         .finally(() => setLoading(false));
+    }
+  };
+
+  const formatToAMPM = (timeStr: string) => {
+    if (!timeStr) return '--:--';
+    try {
+      return format(parse(timeStr, 'HH:mm', new Date()), 'hh:mm a');
+    } catch (e) {
+      return timeStr;
     }
   };
 
@@ -139,7 +165,7 @@ export default function ClockingPage() {
                 {worker.name}
               </h1>
               <h2 className="text-5xl font-bold font-headline tracking-tighter tabular-nums">
-                {format(currentTime, 'HH:mm:ss')}
+                {format(currentTime, 'hh:mm:ss a')}
               </h2>
               <p className="text-sm text-muted-foreground font-medium">
                 {format(currentTime, 'EEEE, MMMM do')}
@@ -172,19 +198,19 @@ export default function ClockingPage() {
 
             <div className="flex items-center gap-2 px-4 py-2 bg-background/40 rounded-full border border-white/5">
               <MapPin className="w-4 h-4 text-accent" />
-              <span className="text-xs text-muted-foreground font-medium">Verified Office Location</span>
+              <span className="text-xs text-muted-foreground font-medium">Verified Location</span>
             </div>
 
             {activeRecord?.clockIn && (
               <div className="flex justify-between w-full pt-4 border-t border-white/5">
                 <div className="text-left">
                   <p className="text-[10px] text-muted-foreground uppercase font-bold">Shift Start</p>
-                  <p className="text-lg font-bold text-primary">{activeRecord.clockIn}</p>
+                  <p className="text-lg font-bold text-primary">{formatToAMPM(activeRecord.clockIn)}</p>
                 </div>
                 {activeRecord.clockOut && (
                   <div className="text-right">
                     <p className="text-[10px] text-muted-foreground uppercase font-bold">Shift End</p>
-                    <p className="text-lg font-bold text-accent">{activeRecord.clockOut}</p>
+                    <p className="text-lg font-bold text-accent">{formatToAMPM(activeRecord.clockOut)}</p>
                   </div>
                 )}
               </div>
