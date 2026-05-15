@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow the admin to manage all employee records
+    match /employees/{employeeId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.email == 'salifyofficial@gmail.com';
+    }
+    
+    // Allow workers to log their attendance freely (unauthenticated for the kiosk)
+    // and admin to manage logs
+    match /attendance/{attendanceId} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}
