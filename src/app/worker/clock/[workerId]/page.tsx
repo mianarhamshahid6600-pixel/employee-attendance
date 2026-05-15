@@ -72,6 +72,7 @@ export default function ClockingPage() {
       const veryLateThreshold = addMinutes(targetTime, 60);
 
       let status = 'on-time';
+      // User Logic: if after 30 mins (3:31 if target is 3:00) mark as late
       if (isAfter(now, veryLateThreshold)) {
         status = 'very-late';
       } else if (isAfter(now, lateThreshold)) {
@@ -111,7 +112,6 @@ export default function ClockingPage() {
       const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
       
       let status = activeRecord.status;
-      // If employee clocks out before shift end time (Early Shift/Departure)
       if (isBefore(now, targetOut)) {
         status = 'early-departure';
       }

@@ -5,7 +5,7 @@ import { useDoc, useFirestore, useCollection } from '@/firebase';
 import { doc, query, collection, where } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, Wallet, Clock, AlertTriangle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Calendar, Wallet, Clock, AlertTriangle, Loader2, Timer } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -21,7 +21,6 @@ export default function WorkerDetails() {
 
   const attendanceQuery = useMemo(() => {
     if (!firestore || !workerId) return null;
-    // Removed orderBy to avoid requiring manual composite indexes in Firestore for MVP
     return query(
       collection(firestore, 'attendance'),
       where('employeeId', '==', workerId)
@@ -30,7 +29,6 @@ export default function WorkerDetails() {
 
   const { data: logs, loading: logsLoading } = useCollection(attendanceQuery);
 
-  // Client-side sorting for reliability
   const sortedLogs = useMemo(() => {
     if (!logs) return [];
     return [...logs].sort((a, b) => b.date.localeCompare(a.date));
@@ -70,13 +68,10 @@ export default function WorkerDetails() {
     });
 
     const daysWorked = monthlyLogs.length;
-    
-    // Financial Logic: 30-day working month
     const workingDaysInMonth = 30;
     const dailyRate = (Number(worker.salary) || 0) / workingDaysInMonth;
     const baseEarned = dailyRate * daysWorked;
     
-    // Penalties in PKR
     const latePenaltyCount = monthlyLogs.filter(log => log.status === 'late').length;
     const veryLatePenaltyCount = monthlyLogs.filter(log => log.status === 'very-late').length;
     const totalDeductions = (latePenaltyCount * 500) + (veryLatePenaltyCount * 1000);
@@ -114,16 +109,12 @@ export default function WorkerDetails() {
       let earlyMins = 0;
       let overtimeMins = 0;
 
-      // Late Arrival Calculation
       if (isAfter(clockInTime, targetInTime)) {
         lateMins = differenceInMinutes(clockInTime, targetInTime);
-      } 
-      // Early Arrival Calculation (Arrived before shift start)
-      else if (isBefore(clockInTime, targetInTime)) {
+      } else if (isBefore(clockInTime, targetInTime)) {
         earlyMins = differenceInMinutes(targetInTime, clockInTime);
       }
 
-      // Overtime Calculation
       if (log.clockOut) {
         const clockOutTime = parse(`${log.date} ${log.clockOut}`, 'yyyy-MM-dd HH:mm', new Date());
         const targetOutTime = parse(`${log.date} ${worker.targetClockOut}`, 'yyyy-MM-dd HH:mm', new Date());
@@ -188,7 +179,7 @@ export default function WorkerDetails() {
       </header>
 
       {/* Summary Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="glass-card border-primary/20 bg-primary/5 shadow-primary/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-[10px] uppercase text-muted-foreground font-black tracking-widest flex items-center gap-2">
@@ -206,14 +197,14 @@ export default function WorkerDetails() {
         <Card className="glass-card border-white/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-[10px] uppercase text-muted-foreground font-black tracking-widest flex items-center gap-2">
-              <Calendar className="w-3 h-3 text-accent" /> Active Days
+              <Timer className="w-3 h-3 text-accent" /> Assigned Shift
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black font-headline">
-              {payrollSummary.daysWorked} <span className="text-sm font-medium text-muted-foreground">/ 30</span>
+            <div className="text-xl font-black font-headline tracking-tighter">
+              {formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1 font-medium">Days clocked this month</p>
+            <p className="text-[10px] text-muted-foreground mt-1 font-medium italic">Fixed working hours</p>
           </CardContent>
         </Card>
 
@@ -227,21 +218,21 @@ export default function WorkerDetails() {
             <div className="text-3xl font-black font-headline text-orange-500">
               {payrollSummary.lates + payrollSummary.veryLates}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1 font-medium">Late & Very Late arrivals</p>
+            <p className="text-[10px] text-muted-foreground mt-1 font-medium">Late & Very Late occurrences</p>
           </CardContent>
         </Card>
 
         <Card className="glass-card border-white/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-[10px] uppercase text-muted-foreground font-black tracking-widest flex items-center gap-2">
-              <Clock className="w-3 h-3 text-destructive" /> Penalties
+              <Calendar className="w-3 h-3 text-primary" /> Monthly Attendance
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black font-headline text-destructive">
-              -PKR {payrollSummary.totalDeductions.toLocaleString()}
+            <div className="text-3xl font-black font-headline">
+              {payrollSummary.daysWorked} <span className="text-sm font-medium text-muted-foreground">/ 30</span>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1 font-medium">PKR 500 per Late occurrence</p>
+            <p className="text-[10px] text-muted-foreground mt-1 font-medium italic">Days active this month</p>
           </CardContent>
         </Card>
       </section>
@@ -250,7 +241,7 @@ export default function WorkerDetails() {
       <Card className="glass-card border-white/5 overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between bg-secondary/10 border-b border-white/5">
           <CardTitle className="text-lg font-headline flex items-center gap-2 italic uppercase tracking-tighter">
-            <Calendar className="w-5 h-5 text-accent" /> Shift Intelligence Matrix
+            <Clock className="w-5 h-5 text-accent" /> Shift Intelligence Matrix
           </CardTitle>
           <div className="hidden md:flex gap-4 text-[9px] uppercase font-black text-muted-foreground">
             <div className="flex items-center gap-1.5"><span className="w-2 h-2 bg-primary rounded-full" /> Early Arrival</div>
@@ -268,7 +259,7 @@ export default function WorkerDetails() {
                 <TableHead className="text-[10px] uppercase font-black text-orange-500">Late Duration</TableHead>
                 <TableHead className="text-[10px] uppercase font-black text-primary">Early Arrival</TableHead>
                 <TableHead className="text-[10px] uppercase font-black text-green-500">Overtime</TableHead>
-                <TableHead className="text-[10px] uppercase font-black text-right">Total Worked</TableHead>
+                <TableHead className="text-[10px] uppercase font-black text-right">Net Work</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
