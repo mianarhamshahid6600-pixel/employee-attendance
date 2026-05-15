@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Search, DollarSign, Clock, Loader2 } from 'lucide-react';
+import { Plus, Search, DollarSign, Clock, Loader2, Key } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -30,6 +30,7 @@ export default function WorkersManagement() {
   const [newWorker, setNewWorker] = useState({
     name: '',
     email: '',
+    password: '',
     salary: 3000,
     targetClockIn: '09:00',
     targetClockOut: '17:00'
@@ -51,9 +52,9 @@ export default function WorkersManagement() {
 
     setDoc(workerRef, data)
       .then(() => {
-        toast({ title: "Employee Added", description: `${newWorker.name} has been enrolled.` });
+        toast({ title: "Employee Enrolled", description: `${newWorker.name} can now log in.` });
         setIsAddOpen(false);
-        setNewWorker({ name: '', email: '', salary: 3000, targetClockIn: '09:00', targetClockOut: '17:00' });
+        setNewWorker({ name: '', email: '', password: '', salary: 3000, targetClockIn: '09:00', targetClockOut: '17:00' });
       })
       .catch(async (err) => {
         const error = new FirestorePermissionError({
@@ -82,7 +83,7 @@ export default function WorkersManagement() {
       <header className="flex justify-between items-center max-w-7xl mx-auto">
         <div>
           <h1 className="text-3xl font-bold font-headline">Employee Directory</h1>
-          <p className="text-muted-foreground">Manage contracts and schedules.</p>
+          <p className="text-muted-foreground">Manage contracts, access, and schedules.</p>
         </div>
         <div className="flex gap-4">
           <Link href="/admin/dashboard"><Button variant="outline">Back to Dashboard</Button></Link>
@@ -90,7 +91,7 @@ export default function WorkersManagement() {
             <DialogTrigger asChild>
               <Button className="bg-primary text-white"><Plus className="w-4 h-4 mr-2" /> Enroll Worker</Button>
             </DialogTrigger>
-            <DialogContent className="glass-card">
+            <DialogContent className="glass-card sm:max-w-[425px]">
               <DialogHeader>
                 <DialogTitle>New Employee Enrollment</DialogTitle>
               </DialogHeader>
@@ -100,8 +101,15 @@ export default function WorkersManagement() {
                   <Input required value={newWorker.name} onChange={e => setNewWorker({...newWorker, name: e.target.value})} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Email</Label>
+                  <Label>Email (Login Username)</Label>
                   <Input type="email" required value={newWorker.email} onChange={e => setNewWorker({...newWorker, email: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Portal Password</Label>
+                  <div className="relative">
+                    <Key className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+                    <Input className="pl-9" required value={newWorker.password} onChange={e => setNewWorker({...newWorker, password: e.target.value})} />
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">

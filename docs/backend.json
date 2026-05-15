@@ -9,12 +9,13 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
+        "password": { "type": "string", "description": "Login password set by admin" },
         "salary": { "type": "number", "description": "Base monthly salary" },
         "targetClockIn": { "type": "string", "description": "Expected clock-in time (HH:mm)" },
         "targetClockOut": { "type": "string", "description": "Expected clock-out time (HH:mm)" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "salary", "targetClockIn", "targetClockOut"]
+      "required": ["name", "email", "password", "salary", "targetClockIn", "targetClockOut"]
     },
     "AttendanceRecord": {
       "title": "Attendance Record",
