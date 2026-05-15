@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -21,7 +22,10 @@ export default function AdminLoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) return;
+    if (!auth) {
+      toast({ variant: "destructive", title: "Error", description: "Auth service not initialized." });
+      return;
+    }
     
     setLoading(true);
     try {
@@ -29,10 +33,18 @@ export default function AdminLoginPage() {
       toast({ title: "Welcome back, Admin", description: "Login successful." });
       router.push('/admin/dashboard');
     } catch (error: any) {
+      console.error("Auth Error:", error);
+      let message = "Invalid credentials.";
+      if (error.code === 'auth/configuration-not-found') {
+        message = "Firebase Auth is not enabled in your console. Please enable Email/Password provider.";
+      } else {
+        message = error.message || message;
+      }
+      
       toast({ 
         variant: "destructive", 
         title: "Login failed", 
-        description: error.message || "Invalid credentials." 
+        description: message
       });
     } finally {
       setLoading(false);
@@ -75,11 +87,14 @@ export default function AdminLoginPage() {
               <p className="text-[10px] text-muted-foreground italic">Default admin: salifyofficial@gmail.com / 0000</p>
             </div>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               {loading ? "Authenticating..." : "Login to Dashboard"}
             </Button>
+            <p className="text-[10px] text-center text-muted-foreground">
+              Note: Ensure "Email/Password" is enabled in Firebase Console.
+            </p>
           </CardFooter>
         </form>
       </Card>
