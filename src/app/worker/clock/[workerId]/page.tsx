@@ -3,7 +3,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc, useFirestore } from '@/firebase';
 import { doc, setDoc, query, collection, where, getDocs, limit, updateDoc } from 'firebase/firestore';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Power, MapPin, Loader2, ArrowLeft, LogOut, Clock } from 'lucide-react';
 import { format, differenceInMinutes, parse, addMinutes, isAfter, isBefore } from 'date-fns';
@@ -111,11 +111,9 @@ export default function ClockingPage() {
       const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
       
       let status = activeRecord.status;
-      // If employee clocks out before shift end time
+      // If employee clocks out before shift end time (Early Shift/Departure)
       if (isBefore(now, targetOut)) {
         status = 'early-departure';
-      } else if (isAfter(now, addMinutes(targetOut, 30))) {
-        status = 'overtime';
       }
 
       const recordRef = doc(firestore, 'attendance', activeRecord.id);
@@ -166,7 +164,6 @@ export default function ClockingPage() {
         </div>
 
         <Card className="glass-card overflow-hidden border-accent/20 bg-gradient-to-br from-card to-secondary/30 relative">
-          {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-accent/5 pointer-events-none" />
           
           <div className="p-8 flex flex-col items-center text-center gap-8 relative z-10">
@@ -188,7 +185,6 @@ export default function ClockingPage() {
             </div>
 
             <div className="relative">
-              {/* Outer glow based on status */}
               <div className={`absolute inset-0 blur-3xl rounded-full transition-all duration-700 opacity-20 ${activeRecord?.clockIn && !activeRecord?.clockOut ? 'bg-destructive scale-150' : 'bg-accent scale-150'}`} />
               
               <Button 
@@ -206,7 +202,7 @@ export default function ClockingPage() {
                   <>
                     <Power className={`w-16 h-16 ${activeRecord?.clockIn && !activeRecord?.clockOut ? 'animate-pulse' : ''}`} />
                     <span className="font-black font-headline text-2xl uppercase tracking-tighter">
-                      {activeRecord?.clockIn && !activeRecord?.clockOut ? 'End Shift' : (activeRecord?.clockOut ? 'Done' : 'Start Shift')}
+                      {activeRecord?.clockIn && !activeRecord?.clockOut ? 'End Shift' : (activeRecord?.clockOut ? 'Shift Done' : 'Start Shift')}
                     </span>
                   </>
                 )}
@@ -237,7 +233,6 @@ export default function ClockingPage() {
           </div>
         </Card>
 
-        {/* Schedule Info */}
         <Card className="glass-card p-6 border-white/5">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground mb-4 border-b border-white/5 pb-2">
             <span>Shift Target</span>
@@ -254,7 +249,7 @@ export default function ClockingPage() {
             </div>
           </div>
           <p className="mt-4 text-[10px] text-center text-muted-foreground italic leading-tight">
-            Arrivals more than 30 minutes past {formatToAMPM(worker.targetClockIn)} will be marked as Late.
+            Arrivals more than 30 mins after {formatToAMPM(worker.targetClockIn)} are marked Late.
           </p>
         </Card>
       </div>

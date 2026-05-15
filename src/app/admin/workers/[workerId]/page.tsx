@@ -44,10 +44,9 @@ export default function WorkerDetails() {
 
     const daysWorked = monthlyLogs.length;
     
-    // Financial Logic:
-    // PKR Calculations based on PKR currency
-    const standardWorkingDays = 22;
-    const dailyRate = (worker.salary || 0) / standardWorkingDays;
+    // Financial Logic: 30-day working month
+    const workingDaysInMonth = 30;
+    const dailyRate = (worker.salary || 0) / workingDaysInMonth;
     const baseEarned = dailyRate * daysWorked;
     
     // Penalties adjusted for PKR
@@ -59,7 +58,8 @@ export default function WorkerDetails() {
 
     return {
       daysWorked,
-      lates: latePenaltyCount + veryLatePenaltyCount,
+      lates: latePenaltyCount,
+      veryLates: veryLatePenaltyCount,
       baseEarned,
       totalDeductions,
       netSalary,
@@ -76,18 +76,29 @@ export default function WorkerDetails() {
     }
   };
 
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'on-time': return 'On Time';
+      case 'late': return 'Late';
+      case 'very-late': return 'Very Late';
+      case 'early-departure': return 'Early Shift';
+      case 'absent': return 'Absent';
+      default: return status;
+    }
+  };
+
   const getStatusStyle = (status: string) => {
     switch (status) {
       case 'on-time': return 'bg-green-500/10 text-green-500';
       case 'late': return 'bg-orange-500/10 text-orange-500';
       case 'very-late': return 'bg-red-500/10 text-red-500';
       case 'early-departure': return 'bg-yellow-500/10 text-yellow-500';
-      case 'overtime': return 'bg-blue-500/10 text-blue-500';
+      case 'absent': return 'bg-destructive/10 text-destructive';
       default: return 'bg-blue-500/10 text-blue-500';
     }
   };
 
-  if (!worker) return <div className="p-20 text-center">Loading employee file...</div>;
+  if (!worker) return <div className="p-20 text-center text-muted-foreground italic">Retrieving employee file...</div>;
 
   return (
     <div className="p-8 space-y-8">
@@ -101,7 +112,7 @@ export default function WorkerDetails() {
         </div>
       </header>
 
-      {/* Payroll Summary Section */}
+      {/* Summary Cards */}
       <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="glass-card border-primary/20 bg-primary/5">
           <CardHeader className="pb-2">
@@ -120,42 +131,42 @@ export default function WorkerDetails() {
         <Card className="glass-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs uppercase text-muted-foreground flex items-center gap-2">
-              <Calendar className="w-3 h-3" /> Attendance
+              <Calendar className="w-3 h-3" /> Days Clocked
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black font-headline">
-              {payrollSummary?.daysWorked} Days
+              {payrollSummary?.daysWorked} / 30
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Total shifts this month</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Active working days</p>
           </CardContent>
         </Card>
 
         <Card className="glass-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs uppercase text-muted-foreground flex items-center gap-2">
-              <AlertTriangle className="w-3 h-3 text-orange-500" /> Late Incidents
+              <AlertTriangle className="w-3 h-3 text-orange-500" /> Late Logs
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black font-headline text-orange-500">
               {payrollSummary?.lates}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Impacted salary calculation</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Exceeding 30m grace period</p>
           </CardContent>
         </Card>
 
         <Card className="glass-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs uppercase text-muted-foreground flex items-center gap-2">
-              <Clock className="w-3 h-3" /> Penalties
+              <Clock className="w-3 h-3 text-red-500" /> Deductions
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black font-headline text-destructive">
               -PKR {payrollSummary?.totalDeductions.toLocaleString()}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Total deductions applied</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Penalty for late arrivals</p>
           </CardContent>
         </Card>
       </section>
@@ -171,7 +182,7 @@ export default function WorkerDetails() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
-                <span className="text-muted-foreground text-sm font-medium">Monthly Basic</span>
+                <span className="text-muted-foreground text-sm font-medium">Monthly Base</span>
                 <span className="font-bold text-green-500">PKR {worker.salary.toLocaleString()}</span>
               </div>
               <div className="flex justify-between p-3 rounded-lg bg-secondary/30 border border-white/5">
@@ -187,13 +198,13 @@ export default function WorkerDetails() {
 
           <Card className="glass-card bg-accent/5 border-accent/20">
             <CardHeader>
-              <CardTitle className="text-sm font-headline">Payroll Rules (PKR)</CardTitle>
+              <CardTitle className="text-sm font-headline">Payroll Engine (PKR)</CardTitle>
             </CardHeader>
             <CardContent className="text-[11px] text-muted-foreground space-y-2">
-              <p>• Daily Rate: (Monthly Salary / 22)</p>
-              <p>• Late Penalty: PKR 500 deduction</p>
-              <p>• Very Late Penalty: PKR 1,000 deduction</p>
-              <p className="pt-2 italic border-t border-white/5 mt-2">Calculated based on active logs.</p>
+              <p>• Daily Base: Total Salary ÷ 30 Days</p>
+              <p>• Late Arrival ({'>'}30m): PKR 500 fixed deduction</p>
+              <p>• Very Late ({'>'}60m): PKR 1,000 fixed deduction</p>
+              <p className="pt-2 border-t border-white/5 italic">Deductions are applied per occurrence based on real-time clock-in logs.</p>
             </CardContent>
           </Card>
         </div>
@@ -202,7 +213,7 @@ export default function WorkerDetails() {
         <Card className="lg:col-span-2 glass-card">
           <CardHeader>
             <CardTitle className="text-lg font-headline flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-accent" /> Attendance History
+              <Calendar className="w-5 h-5 text-accent" /> Shift Log Matrix
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -224,7 +235,7 @@ export default function WorkerDetails() {
                     <TableCell className="font-mono text-xs">{formatToAMPM(log.clockOut)}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`text-[9px] uppercase font-black border-none px-2 py-0.5 ${getStatusStyle(log.status)}`}>
-                        {log.status.replace('-', ' ')}
+                        {getStatusLabel(log.status)}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right font-mono text-accent text-xs">
@@ -235,7 +246,7 @@ export default function WorkerDetails() {
               </TableBody>
             </Table>
             {(!logs || logs.length === 0) && (
-              <div className="py-20 text-center text-muted-foreground italic">No history found for this employee.</div>
+              <div className="py-20 text-center text-muted-foreground italic">No shift history found.</div>
             )}
           </CardContent>
         </Card>
