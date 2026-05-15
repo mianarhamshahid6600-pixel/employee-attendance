@@ -1,0 +1,17 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "hero-bg",
+      "description": "Abstract enterprise data visualization",
+      "imageUrl": "https://picsum.photos/seed/payroll1/1200/800",
+      "imageHint": "enterprise data"
+    },
+    {
+      "id": "avatar-1",
+      "description": "Employee avatar",
+      "imageUrl": "https://picsum.photos/seed/emp1/100/100",
+      "imageHint": "portrait"
+    }
+  ]
+}
