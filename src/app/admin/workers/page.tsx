@@ -1,24 +1,26 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Users, Search, DollarSign, Clock } from 'lucide-react';
+import { Plus, Users, Search, DollarSign, Clock, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function WorkersManagement() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [loadingAction, setLoadingAction] = useState(false);
 
   const workersQuery = useMemo(() => firestore ? query(collection(firestore, 'employees'), orderBy('createdAt', 'desc')) : null, [firestore]);
   const { data: workers, loading } = useCollection(workersQuery);
@@ -35,18 +37,31 @@ export default function WorkersManagement() {
     e.preventDefault();
     if (!firestore) return;
     
-    try {
-      await addDoc(collection(firestore, 'employees'), {
-        ...newWorker,
-        salary: Number(newWorker.salary),
-        createdAt: serverTimestamp()
-      });
-      toast({ title: "Employee Added", description: `${newWorker.name} has been enrolled.` });
-      setIsAddOpen(false);
-      setNewWorker({ name: '', email: '', salary: 3000, targetClockIn: '09:00', targetClockOut: '17:00' });
-    } catch (e: any) {
-      toast({ variant: "destructive", title: "Error", description: e.message });
-    }
+    setLoadingAction(true);
+    const workerId = Math.random().toString(36).substr(2, 9);
+    const workerRef = doc(firestore, 'employees', workerId);
+    const data = {
+      ...newWorker,
+      id: workerId,
+      salary: Number(newWorker.salary),
+      createdAt: new Date().toISOString()
+    };
+
+    setDoc(workerRef, data)
+      .then(() => {
+        toast({ title: "Employee Added", description: `${newWorker.name} has been enrolled.` });
+        setIsAddOpen(false);
+        setNewWorker({ name: '', email: '', salary: 3000, targetClockIn: '09:00', targetClockOut: '17:00' });
+      })
+      .catch(async (err) => {
+        const error = new FirestorePermissionError({
+          path: workerRef.path,
+          operation: 'create',
+          requestResourceData: data,
+        });
+        errorEmitter.emit('permission-error', error);
+      })
+      .finally(() => setLoadingAction(false));
   };
 
   const filteredWorkers = workers?.filter(w => w.name.toLowerCase().includes(search.toLowerCase()));
@@ -91,7 +106,10 @@ export default function WorkersManagement() {
                   <Label>Shift End</Label>
                   <Input type="time" required value={newWorker.targetClockOut} onChange={e => setNewWorker({...newWorker, targetClockOut: e.target.value})} />
                 </div>
-                <Button type="submit" className="w-full">Create Employee Record</Button>
+                <Button type="submit" className="w-full" disabled={loadingAction}>
+                  {loadingAction ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                  Create Employee Record
+                </Button>
               </form>
             </DialogContent>
           </Dialog>
@@ -111,44 +129,48 @@ export default function WorkersManagement() {
           </div>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow className="border-white/5">
-                <TableHead>Employee</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Salary</TableHead>
-                <TableHead>Schedule</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredWorkers?.map(worker => (
-                <TableRow key={worker.id} className="border-white/5 hover:bg-white/[0.02]">
-                  <TableCell className="font-bold">{worker.name}</TableCell>
-                  <TableCell className="text-muted-foreground">{worker.email}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1 text-green-500 font-medium">
-                      <DollarSign className="w-3 h-3" />
-                      {worker.salary.toLocaleString()}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1 text-muted-foreground text-xs">
-                      <Clock className="w-3 h-3" />
-                      {worker.targetClockIn} - {worker.targetClockOut}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Link href={`/admin/workers/${worker.id}`}>
-                      <Button variant="ghost" size="sm" className="text-accent hover:text-accent hover:bg-accent/10">View Details</Button>
-                    </Link>
-                  </TableCell>
+          {loading ? (
+            <div className="py-20 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" /></div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-white/5">
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Salary</TableHead>
+                  <TableHead>Schedule</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredWorkers?.map(worker => (
+                  <TableRow key={worker.id} className="border-white/5 hover:bg-white/[0.02]">
+                    <TableCell className="font-bold">{worker.name}</TableCell>
+                    <TableCell className="text-muted-foreground">{worker.email}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 text-green-500 font-medium">
+                        <DollarSign className="w-3 h-3" />
+                        {worker.salary.toLocaleString()}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 text-muted-foreground text-xs">
+                        <Clock className="w-3 h-3" />
+                        {worker.targetClockIn} - {worker.targetClockOut}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Link href={`/admin/workers/${worker.id}`}>
+                        <Button variant="ghost" size="sm" className="text-accent hover:text-accent hover:bg-accent/10">View Details</Button>
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
           {filteredWorkers?.length === 0 && !loading && (
-            <div className="py-20 text-center text-muted-foreground italic">No workers matching your criteria.</div>
+            <div className="py-20 text-center text-muted-foreground italic">No workers found.</div>
           )}
         </CardContent>
       </Card>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -7,9 +6,11 @@ import { doc, setDoc, query, collection, where, getDocs, limit, updateDoc } from
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Power, MapPin, Loader2, ArrowLeft } from 'lucide-react';
-import { format, differenceInMinutes, startOfDay, endOfDay } from 'date-fns';
+import { format, differenceInMinutes } from 'date-fns';
 import { useState, useEffect, useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function ClockingPage() {
   const { workerId } = useParams();
@@ -32,7 +33,6 @@ export default function ClockingPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch today's record for this worker
   useEffect(() => {
     const fetchTodayRecord = async () => {
       if (!firestore || !workerId) return;
@@ -43,11 +43,15 @@ export default function ClockingPage() {
         where('date', '==', todayStr),
         limit(1)
       );
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        setActiveRecord({ id: snap.docs[0].id, ...snap.docs[0].data() });
-      } else {
-        setActiveRecord(null);
+      try {
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          setActiveRecord({ id: snap.docs[0].id, ...snap.docs[0].data() });
+        } else {
+          setActiveRecord(null);
+        }
+      } catch (err) {
+        console.error("Error fetching record:", err);
       }
     };
     fetchTodayRecord();
@@ -57,56 +61,75 @@ export default function ClockingPage() {
     if (!firestore || !worker || !workerId) return;
     setLoading(true);
     
-    try {
-      const now = new Date();
-      const todayStr = format(now, 'yyyy-MM-dd');
-      const timeStr = format(now, 'HH:mm');
+    const now = new Date();
+    const todayStr = format(now, 'yyyy-MM-dd');
+    const timeStr = format(now, 'HH:mm');
 
-      if (!activeRecord) {
-        // Clock In
-        const newRecordRef = doc(collection(firestore, 'attendance'));
-        const status = timeStr > worker.targetClockIn ? 'late' : 'on-time';
-        
-        const data = {
-          employeeId: workerId,
-          date: todayStr,
-          clockIn: timeStr,
-          clockOut: null,
-          status,
-          workedMinutes: 0
-        };
-        
-        await setDoc(newRecordRef, data);
-        setActiveRecord({ id: newRecordRef.id, ...data });
-        toast({ title: "Clocked In", description: `Recorded at ${timeStr}` });
-      } else if (!activeRecord.clockOut) {
-        // Clock Out
-        const workedMins = differenceInMinutes(now, new Date(`${todayStr}T${activeRecord.clockIn}`));
-        const status = timeStr < worker.targetClockOut ? 'early-departure' : (activeRecord.status === 'late' ? 'late' : 'on-time');
-        
-        await updateDoc(doc(firestore, 'attendance', activeRecord.id), {
-          clockOut: timeStr,
-          workedMinutes: workedMins,
-          status
-        });
-        
-        setActiveRecord({ ...activeRecord, clockOut: timeStr, workedMinutes: workedMins, status });
-        toast({ title: "Clocked Out", description: `Session ended at ${timeStr}` });
-      }
-    } catch (e: any) {
-      toast({ variant: "destructive", title: "Error", description: e.message });
-    } finally {
-      setLoading(false);
+    if (!activeRecord) {
+      // Clock In
+      const newRecordId = Math.random().toString(36).substr(2, 9);
+      const newRecordRef = doc(firestore, 'attendance', newRecordId);
+      const status = timeStr > worker.targetClockIn ? 'late' : 'on-time';
+      
+      const data = {
+        id: newRecordId,
+        employeeId: workerId,
+        date: todayStr,
+        clockIn: timeStr,
+        clockOut: null,
+        status,
+        workedMinutes: 0
+      };
+      
+      setDoc(newRecordRef, data)
+        .then(() => {
+          setActiveRecord(data);
+          toast({ title: "Clocked In", description: `Recorded at ${timeStr}` });
+        })
+        .catch(async (err) => {
+          const error = new FirestorePermissionError({
+            path: newRecordRef.path,
+            operation: 'create',
+            requestResourceData: data,
+          });
+          errorEmitter.emit('permission-error', error);
+        })
+        .finally(() => setLoading(false));
+    } else if (!activeRecord.clockOut) {
+      // Clock Out
+      const workedMins = differenceInMinutes(now, new Date(`${todayStr}T${activeRecord.clockIn}`));
+      const status = timeStr < worker.targetClockOut ? 'early-departure' : (activeRecord.status === 'late' ? 'late' : 'on-time');
+      const recordRef = doc(firestore, 'attendance', activeRecord.id);
+      const updateData = {
+        clockOut: timeStr,
+        workedMinutes: workedMins,
+        status
+      };
+
+      updateDoc(recordRef, updateData)
+        .then(() => {
+          setActiveRecord({ ...activeRecord, ...updateData });
+          toast({ title: "Clocked Out", description: `Session ended at ${timeStr}` });
+        })
+        .catch(async (err) => {
+          const error = new FirestorePermissionError({
+            path: recordRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+          });
+          errorEmitter.emit('permission-error', error);
+        })
+        .finally(() => setLoading(false));
     }
   };
 
-  if (!worker) return <div className="p-20 text-center">Loading profile...</div>;
+  if (!worker) return <div className="p-20 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" /></div>;
 
   return (
     <div className="min-h-screen bg-background p-6 flex flex-col items-center">
       <div className="w-full max-w-md space-y-6">
         <Button variant="ghost" onClick={() => router.back()} className="mb-4">
-          <ArrowLeft className="w-4 h-4 mr-2" /> Back
+          <ArrowLeft className="w-4 h-4 mr-2" /> Back to Portal
         </Button>
 
         <Card className="glass-card overflow-hidden border-accent/20 bg-gradient-to-br from-card to-secondary/30">
@@ -149,18 +172,18 @@ export default function ClockingPage() {
 
             <div className="flex items-center gap-2 px-4 py-2 bg-background/40 rounded-full border border-white/5">
               <MapPin className="w-4 h-4 text-accent" />
-              <span className="text-xs text-muted-foreground font-medium">Verified Location</span>
+              <span className="text-xs text-muted-foreground font-medium">Verified Office Location</span>
             </div>
 
             {activeRecord?.clockIn && (
               <div className="flex justify-between w-full pt-4 border-t border-white/5">
                 <div className="text-left">
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold">Clocked In</p>
+                  <p className="text-[10px] text-muted-foreground uppercase font-bold">Shift Start</p>
                   <p className="text-lg font-bold text-primary">{activeRecord.clockIn}</p>
                 </div>
                 {activeRecord.clockOut && (
                   <div className="text-right">
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold">Clocked Out</p>
+                    <p className="text-[10px] text-muted-foreground uppercase font-bold">Shift End</p>
                     <p className="text-lg font-bold text-accent">{activeRecord.clockOut}</p>
                   </div>
                 )}
