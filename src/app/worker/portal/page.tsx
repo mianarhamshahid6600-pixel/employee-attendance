@@ -33,9 +33,9 @@ export default function WorkerPortal() {
               <Button 
                 variant="ghost" 
                 size="sm"
-                className="h-8 px-2 text-[10px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider"
+                className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider"
               >
-                <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
+                <ArrowLeft className="w-3 h-3 mr-1 md:w-3.5 md:h-3.5 md:mr-1.5" />
                 Home
               </Button>
             </Link>

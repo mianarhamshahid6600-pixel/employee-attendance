@@ -164,9 +164,9 @@ export default function ClockingPage() {
             variant="ghost" 
             size="sm" 
             onClick={() => router.push('/worker/portal')}
-            className="h-8 px-2 text-[10px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider"
+            className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider"
           >
-            <ArrowLeft className="w-3 h-3 mr-1.5" /> Portals
+            <ArrowLeft className="w-3 h-3 mr-1 md:mr-1.5" /> Portals
           </Button>
           <div className="flex items-center gap-1.5">
             <ThemeToggle />
@@ -174,9 +174,9 @@ export default function ClockingPage() {
               variant="ghost" 
               size="sm" 
               onClick={() => router.push('/')} 
-              className="h-8 px-2 text-[10px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider text-destructive hover:text-destructive hover:bg-destructive/10"
+              className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider text-destructive hover:text-destructive hover:bg-destructive/10"
             >
-              <LogOut className="w-3 h-3 mr-1.5" /> Exit
+              <LogOut className="w-3 h-3 mr-1 md:mr-1.5" /> Exit
             </Button>
           </div>
         </div>
