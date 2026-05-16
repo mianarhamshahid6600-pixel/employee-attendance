@@ -2,11 +2,12 @@
 
 import { useAuth } from '@/firebase';
 import { useRouter, usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, BarChart3, FileText, Settings, LogOut, Menu } from 'lucide-react';
+import { LayoutDashboard, Users, BarChart3, LogOut, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useState } from 'react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { auth } = useAuth();
@@ -23,32 +24,34 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const active = pathname === href;
     return (
       <Link href={href} onClick={() => setOpen(false)}>
-        <div className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-all ${
+        <div className={`flex items-center gap-3 px-4 py-2.5 rounded-lg cursor-pointer transition-all ${
           active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-white/[0.03] hover:text-foreground'
         }`}>
           {icon}
-          <span className="text-sm font-medium">{label}</span>
+          <span className="text-sm font-semibold">{label}</span>
         </div>
       </Link>
     );
   };
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full bg-card/30 backdrop-blur-xl">
       <div className="p-6">
         <Link href="/admin/dashboard" className="flex items-center gap-2 mb-8">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-headline font-bold text-white shadow-lg shadow-primary/20">F</div>
-          <span className="text-xl font-bold font-headline tracking-tight">FlowAdmin</span>
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20">F</div>
+          <span className="text-xl font-bold tracking-tight">FlowAdmin</span>
         </Link>
         <nav className="space-y-1">
           <NavItem icon={<LayoutDashboard className="w-4 h-4" />} label="Dashboard" href="/admin/dashboard" />
           <NavItem icon={<Users className="w-4 h-4" />} label="Employees" href="/admin/workers" />
           <NavItem icon={<BarChart3 className="w-4 h-4" />} label="Analytics" href="/admin/analytics" />
-          <NavItem icon={<FileText className="w-4 h-4" />} label="Payroll Logs" href="/admin/payroll" />
-          <NavItem icon={<Settings className="w-4 h-4" />} label="Settings" href="/admin/settings" />
         </nav>
       </div>
-      <div className="mt-auto p-6 border-t border-white/5">
+      <div className="mt-auto p-6 space-y-4 border-t border-white/5">
+        <div className="flex items-center justify-between px-2">
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Appearance</span>
+          <ThemeToggle />
+        </div>
         <Button 
           variant="ghost" 
           className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10"
@@ -65,19 +68,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile Top Nav */}
       <header className="lg:hidden flex items-center justify-between p-4 border-b border-white/5 bg-card/20 backdrop-blur-xl sticky top-0 z-50">
         <Link href="/admin/dashboard" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-headline font-bold text-white">F</div>
-          <span className="text-lg font-bold font-headline tracking-tight">FlowAdmin</span>
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white">F</div>
+          <span className="text-lg font-bold tracking-tight">FlowAdmin</span>
         </Link>
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Menu className="w-6 h-6" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-64 border-r border-white/5 bg-card">
-            <SidebarContent />
-          </SheetContent>
-        </Sheet>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Menu className="w-6 h-6" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 w-64 border-r border-white/5 bg-card">
+              <SidebarContent />
+            </SheetContent>
+          </Sheet>
+        </div>
       </header>
 
       {/* Persistent Desktop Sidebar */}

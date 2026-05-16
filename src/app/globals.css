@@ -1,10 +1,32 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
+    --background: 210 40% 98%;
+    --foreground: 227 37% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 227 37% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 227 37% 8%;
+    --primary: 232 75% 65%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 227 37% 10%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 195 87% 49%;
+    --accent-foreground: 227 37% 8%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 232 75% 65%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
     --background: 227 37% 8%;
     --foreground: 210 40% 98%;
     --card: 227 37% 12%;
@@ -19,17 +41,11 @@
     --muted-foreground: 215 20% 65%;
     --accent: 195 87% 49%;
     --accent-foreground: 227 37% 8%;
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
     --border: 227 37% 20%;
     --input: 227 37% 20%;
     --ring: 232 75% 65%;
-    --radius: 0.75rem;
-    --chart-1: 232 75% 65%;
-    --chart-2: 195 87% 49%;
-    --chart-3: 160 60% 45%;
-    --chart-4: 30 80% 55%;
-    --chart-5: 280 65% 60%;
   }
 }
 
@@ -39,7 +55,6 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-headline;
@@ -47,17 +62,5 @@
 }
 
 .glass-card {
-  @apply bg-card/50 backdrop-blur-md border border-white/10 shadow-xl;
-}
-
-.gradient-text {
-  @apply bg-clip-text text-transparent bg-gradient-to-r from-primary via-accent to-primary;
-  background-size: 200% auto;
-  animation: shine 4s linear infinite;
-}
-
-@keyframes shine {
-  to {
-    background-position: 200% center;
-  }
+  @apply bg-card/60 backdrop-blur-md border border-white/10 shadow-xl dark:bg-card/40;
 }

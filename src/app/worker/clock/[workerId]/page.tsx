@@ -11,6 +11,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function ClockingPage() {
   const { workerId } = useParams();
@@ -52,7 +53,6 @@ export default function ClockingPage() {
   useEffect(() => {
     const timer = setInterval(() => {
       const now = new Date();
-      // Check if date has rolled over since last tick
       if (format(now, 'yyyy-MM-dd') !== format(currentTime, 'yyyy-MM-dd')) {
         fetchTodayRecord();
       }
@@ -74,7 +74,6 @@ export default function ClockingPage() {
     const timeStr = format(now, 'HH:mm');
 
     if (!activeRecord) {
-      // Clock In Logic with 30-min grace period
       const targetTime = parse(worker.targetClockIn, 'HH:mm', now);
       const lateThreshold = addMinutes(targetTime, 30);
       const veryLateThreshold = addMinutes(targetTime, 60);
@@ -102,7 +101,7 @@ export default function ClockingPage() {
       setDoc(newRecordRef, data)
         .then(() => {
           setActiveRecord(data);
-          toast({ title: "Shift Started", description: `Clocked in at ${format(now, 'hh:mm a')}. Status: ${status.replace('-', ' ')}` });
+          toast({ title: "Shift Started", description: `Clocked in at ${format(now, 'hh:mm a')}` });
         })
         .catch(async (err) => {
           const error = new FirestorePermissionError({
@@ -114,7 +113,6 @@ export default function ClockingPage() {
         })
         .finally(() => setLoading(false));
     } else if (!activeRecord.clockOut) {
-      // Clock Out
       const workedMins = differenceInMinutes(now, parse(`${activeRecord.date} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date()));
       const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
       
@@ -162,54 +160,55 @@ export default function ClockingPage() {
     <div className="min-h-screen bg-background p-6 flex flex-col items-center">
       <div className="w-full max-w-md space-y-6">
         <div className="flex justify-between items-center mb-4">
-          <Button variant="ghost" size="sm" onClick={() => router.push('/worker/login')}>
-            <ArrowLeft className="w-4 h-4 mr-2" /> Switch Account
+          <Button variant="ghost" size="sm" onClick={() => router.push('/worker/portal')}>
+            <ArrowLeft className="w-4 h-4 mr-2" /> Portals
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => router.push('/')} className="text-destructive hover:text-destructive hover:bg-destructive/10">
-            <LogOut className="w-4 h-4 mr-2" /> Exit Portal
-          </Button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button variant="ghost" size="sm" onClick={() => router.push('/')} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+              <LogOut className="w-4 h-4 mr-2" /> Exit
+            </Button>
+          </div>
         </div>
 
-        <Card className="glass-card overflow-hidden border-accent/20 bg-gradient-to-br from-card to-secondary/30 relative">
-          <div className="absolute inset-0 bg-accent/5 pointer-events-none" />
-          
+        <Card className="glass-card overflow-hidden border-primary/20 bg-gradient-to-br from-card to-secondary/30 relative">
           <div className="p-8 flex flex-col items-center text-center gap-8 relative z-10">
             <div className="space-y-2">
-              <h1 className="text-2xl font-black font-headline text-accent uppercase tracking-tighter italic">
+              <h1 className="text-xl font-bold tracking-tight text-primary uppercase">
                 {worker.name}
               </h1>
               <div className="space-y-1">
-                <h2 className="text-6xl font-black font-headline tracking-tighter tabular-nums text-foreground">
+                <h2 className="text-6xl font-extrabold tracking-tighter tabular-nums text-foreground">
                   {format(currentTime, 'hh:mm:ss')}
                 </h2>
-                <p className="text-xl font-bold font-headline text-muted-foreground uppercase tracking-widest">
+                <p className="text-lg font-bold text-muted-foreground uppercase tracking-widest">
                   {format(currentTime, 'a')}
                 </p>
               </div>
-              <p className="text-sm text-muted-foreground font-medium border-t border-white/5 pt-2 mt-2">
+              <p className="text-xs text-muted-foreground font-medium border-t border-white/5 pt-2 mt-2">
                 {format(currentTime, 'EEEE, MMMM do')}
               </p>
             </div>
 
             <div className="relative">
-              <div className={`absolute inset-0 blur-3xl rounded-full transition-all duration-700 opacity-20 ${activeRecord?.clockIn && !activeRecord?.clockOut ? 'bg-destructive scale-150' : 'bg-accent scale-150'}`} />
+              <div className={`absolute inset-0 blur-3xl rounded-full transition-all duration-700 opacity-20 ${activeRecord?.clockIn && !activeRecord?.clockOut ? 'bg-destructive scale-125' : 'bg-primary scale-125'}`} />
               
               <Button 
                 onClick={handleClock}
                 disabled={loading || activeRecord?.clockOut}
-                className={`relative w-56 h-56 rounded-full flex flex-col gap-4 transition-all duration-500 shadow-2xl border-[6px] ${
+                className={`relative w-48 h-48 rounded-full flex flex-col gap-3 transition-all duration-500 shadow-2xl border-[4px] ${
                   activeRecord?.clockIn && !activeRecord?.clockOut
                     ? 'bg-background hover:bg-destructive/5 border-destructive text-destructive' 
-                    : 'bg-background hover:bg-accent/5 border-accent text-accent'
+                    : 'bg-background hover:bg-primary/5 border-primary text-primary'
                 }`}
               >
                 {loading ? (
-                  <Loader2 className="w-16 h-16 animate-spin" />
+                  <Loader2 className="w-12 h-12 animate-spin" />
                 ) : (
                   <>
-                    <Power className={`w-16 h-16 ${activeRecord?.clockIn && !activeRecord?.clockOut ? 'animate-pulse' : ''}`} />
-                    <span className="font-black font-headline text-2xl uppercase tracking-tighter">
-                      {activeRecord?.clockIn && !activeRecord?.clockOut ? 'End Shift' : (activeRecord?.clockOut ? 'Shift Done' : 'Start Shift')}
+                    <Power className="w-12 h-12" />
+                    <span className="font-bold text-lg uppercase tracking-tight">
+                      {activeRecord?.clockIn && !activeRecord?.clockOut ? 'End Shift' : (activeRecord?.clockOut ? 'Done' : 'Start')}
                     </span>
                   </>
                 )}
@@ -217,20 +216,20 @@ export default function ClockingPage() {
             </div>
 
             <div className="flex flex-col items-center gap-4 w-full">
-              <div className="flex items-center gap-2 px-6 py-2.5 bg-background/50 rounded-full border border-white/10 shadow-lg">
-                <MapPin className="w-4 h-4 text-accent" />
-                <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">HQ Location Verified</span>
+              <div className="flex items-center gap-2 px-4 py-2 bg-background/50 rounded-full border border-white/10">
+                <MapPin className="w-4 h-4 text-primary" />
+                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Location Verified</span>
               </div>
 
               {activeRecord?.clockIn && (
                 <div className="grid grid-cols-2 gap-4 w-full pt-6 border-t border-white/10">
-                  <div className="text-center p-3 rounded-2xl bg-secondary/30 border border-white/5">
-                    <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Clock In</p>
-                    <p className="text-lg font-black text-primary tracking-tighter">{formatToAMPM(activeRecord.clockIn)}</p>
+                  <div className="text-center p-3 rounded-xl bg-secondary/30 border border-white/5">
+                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest mb-1">IN</p>
+                    <p className="text-base font-bold text-primary">{formatToAMPM(activeRecord.clockIn)}</p>
                   </div>
-                  <div className="text-center p-3 rounded-2xl bg-secondary/30 border border-white/5">
-                    <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Clock Out</p>
-                    <p className="text-lg font-black text-accent tracking-tighter">
+                  <div className="text-center p-3 rounded-xl bg-secondary/30 border border-white/5">
+                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest mb-1">OUT</p>
+                    <p className="text-base font-bold text-muted-foreground">
                       {activeRecord.clockOut ? formatToAMPM(activeRecord.clockOut) : '--:--'}
                     </p>
                   </div>
@@ -241,23 +240,20 @@ export default function ClockingPage() {
         </Card>
 
         <Card className="glass-card p-6 border-white/5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground mb-4 border-b border-white/5 pb-2">
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-4 border-b border-white/5 pb-2">
             <span>Shift Target</span>
             <Clock className="w-4 h-4" />
           </div>
           <div className="flex justify-between items-end">
             <div>
-              <p className="text-2xl font-black font-headline tracking-tighter">{formatToAMPM(worker.targetClockIn)}</p>
-              <p className="text-[10px] text-muted-foreground font-medium italic">Start</p>
+              <p className="text-xl font-bold tracking-tight">{formatToAMPM(worker.targetClockIn)}</p>
+              <p className="text-[10px] text-muted-foreground font-medium">Start</p>
             </div>
             <div className="text-right">
-              <p className="text-2xl font-black font-headline tracking-tighter">{formatToAMPM(worker.targetClockOut)}</p>
-              <p className="text-[10px] text-muted-foreground font-medium italic">Finish</p>
+              <p className="text-xl font-bold tracking-tight">{formatToAMPM(worker.targetClockOut)}</p>
+              <p className="text-[10px] text-muted-foreground font-medium">Finish</p>
             </div>
           </div>
-          <p className="mt-4 text-[10px] text-center text-muted-foreground italic leading-tight">
-            Arrivals more than 30 mins after {formatToAMPM(worker.targetClockIn)} are marked Late.
-          </p>
         </Card>
       </div>
     </div>
