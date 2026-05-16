@@ -49,12 +49,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </div>
       <div className="mt-auto p-6 space-y-4 border-t border-white/5">
         <div className="flex items-center justify-between px-2">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Appearance</span>
+          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Appearance</span>
           <ThemeToggle />
         </div>
         <Button 
           variant="ghost" 
-          className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+          className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10 font-semibold"
           onClick={() => { auth?.signOut(); router.push('/'); }}
         >
           <LogOut className="w-4 h-4 mr-2" /> Sign Out
@@ -64,7 +64,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   );
 
   return (
-    <div className="min-h-screen bg-background flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-background flex flex-col lg:flex-row font-body">
       {/* Mobile Top Nav */}
       <header className="lg:hidden flex items-center justify-between p-4 border-b border-white/5 bg-card/20 backdrop-blur-xl sticky top-0 z-50">
         <Link href="/admin/dashboard" className="flex items-center gap-2">

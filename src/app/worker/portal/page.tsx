@@ -20,18 +20,22 @@ export default function WorkerPortal() {
   const { data: workers, loading } = useCollection(workersQuery);
 
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <header className="flex items-center justify-between">
-          <div className="space-y-1">
-            <h1 className="text-3xl font-bold tracking-tight">Worker Portal</h1>
-            <p className="text-muted-foreground text-sm">Select your profile to clock your shift.</p>
+    <div className="min-h-screen bg-background p-4 md:p-6 font-body">
+      <div className="max-w-4xl mx-auto space-y-6 md:space-y-8">
+        <header className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Worker Portal</h1>
+            <p className="text-muted-foreground text-[10px] md:text-sm font-medium">Select your profile to clock your shift.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
             <ThemeToggle />
             <Link href="/">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="w-4 h-4 mr-2" />
+              <Button 
+                variant="ghost" 
+                size="sm"
+                className="h-8 px-2 text-[10px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
                 Home
               </Button>
             </Link>
@@ -39,13 +43,13 @@ export default function WorkerPortal() {
         </header>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
             {[1, 2, 3].map(i => (
               <div key={i} className="h-20 rounded-xl bg-secondary/50 animate-pulse" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
             {workers?.map(worker => (
               <Link key={worker.id} href={`/worker/clock/${worker.id}`}>
                 <Card className="glass-card hover:border-primary transition-all cursor-pointer group">
@@ -57,7 +61,7 @@ export default function WorkerPortal() {
                     </Avatar>
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-sm truncate">{worker.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Tap to clock</p>
+                      <p className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Tap to clock</p>
                     </div>
                     <Clock className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
                   </CardContent>
@@ -68,7 +72,7 @@ export default function WorkerPortal() {
             {workers?.length === 0 && (
               <div className="col-span-full py-20 text-center space-y-4">
                 <Users className="w-10 h-10 text-muted-foreground mx-auto" />
-                <p className="text-muted-foreground text-sm">No employees found.</p>
+                <p className="text-muted-foreground text-sm font-medium">No employees found.</p>
               </div>
             )}
           </div>
