@@ -196,15 +196,9 @@ export default function WorkerDetails() {
       totalExactMins += metrics.exactMins;
     });
 
-    // Base potential is the flat daily rate for every day a log exists
     const basePotential = monthlyLogs.length * dailyRate;
-    
-    // Deduction: (Late + Early Hours) * Hourly Rate
     const totalDeductions = ((totalLateMins + totalEarlyMins) / 60) * hourlyRate;
-    
-    // Overtime: Total Overtime Hours * Hourly Rate (1.0x)
     const overtimeEarned = (totalOvertimeMins / 60) * hourlyRate;
-    
     const netSalary = Math.max(0, basePotential + overtimeEarned - totalDeductions);
 
     return {
@@ -272,22 +266,22 @@ export default function WorkerDetails() {
             <div className="space-y-1 text-center md:text-left">
               <p className="text-[10px] uppercase font-black text-primary/70 tracking-widest">Net Payout Prediction</p>
               <div className="text-4xl md:text-5xl font-bold font-headline text-primary tracking-tighter">
-                PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 2 })}
               </div>
               <p className="text-[9px] text-muted-foreground font-bold">Based on {payrollSummary.daysWorked} days of activity this month</p>
             </div>
             <div className="flex flex-col gap-2 w-full md:w-auto">
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1">
                 <span className="text-muted-foreground">Days Pay</span>
-                <span>PKR {payrollSummary.basePotential.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <span>PKR {payrollSummary.basePotential.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1 text-green-500">
                 <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Overtime</span>
-                <span>+PKR {payrollSummary.overtimeEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <span>+PKR {payrollSummary.overtimeEarned.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold text-destructive">
                 <span className="flex items-center gap-1"><AlertCircle className="w-3 h-3" /> Deductions</span>
-                <span>-PKR {payrollSummary.totalDeductions.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <span>-PKR {payrollSummary.totalDeductions.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
               </div>
             </div>
           </Card>
@@ -304,7 +298,7 @@ export default function WorkerDetails() {
               <div className="p-2 rounded-lg bg-background/50 border border-white/10"><Wallet className="w-5 h-5 text-primary" /></div>
               <div className="space-y-0.5">
                 <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Hourly Rate</p>
-                <p className="text-xl font-bold font-headline">PKR {payrollSummary.hourlyRate.toLocaleString(undefined, {maximumFractionDigits:0})}</p>
+                <p className="text-xl font-bold font-headline">PKR {payrollSummary.hourlyRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</p>
               </div>
             </div>
           </Card>
