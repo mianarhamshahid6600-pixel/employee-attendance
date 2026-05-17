@@ -1,23 +1,74 @@
 'use client';
 
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { useRouter, usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, BarChart3, LogOut, Menu } from 'lucide-react';
+import { LayoutDashboard, Users, BarChart3, LogOut, Menu, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { auth } = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const pathname = usePathname();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [showResetDialog, setShowResetDialog] = useState(false);
 
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
+
+  const handleResetData = async () => {
+    if (!firestore) return;
+    setResetting(true);
+
+    try {
+      const batch = writeBatch(firestore);
+      
+      // Clear Employees
+      const employeesSnap = await getDocs(collection(firestore, 'employees'));
+      employeesSnap.forEach((d) => batch.delete(d.ref));
+
+      // Clear Attendance
+      const attendanceSnap = await getDocs(collection(firestore, 'attendance'));
+      attendanceSnap.forEach((d) => batch.delete(d.ref));
+
+      await batch.commit();
+      
+      toast({
+        title: "Database Reset Successful",
+        description: "All employee and attendance records have been purged.",
+      });
+      setShowResetDialog(false);
+      router.refresh();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Reset Failed",
+        description: error.message || "An error occurred while clearing the database.",
+      });
+    } finally {
+      setResetting(false);
+    }
+  };
 
   const NavItem = ({ icon, label, href }: { icon: React.ReactNode, label: string, href: string }) => {
     const active = pathname === href;
@@ -46,11 +97,46 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <NavItem icon={<BarChart3 className="w-4 h-4" />} label="Analytics" href="/admin/analytics" />
         </nav>
       </div>
+
       <div className="mt-auto p-6 space-y-4 border-t border-white/5">
         <div className="flex items-center justify-between px-2">
           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Appearance</span>
           <ThemeToggle />
         </div>
+
+        <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
+          <AlertDialogTrigger asChild>
+            <Button 
+              variant="ghost" 
+              className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10 font-semibold"
+            >
+              <Trash2 className="w-4 h-4 mr-2" /> Reset Database
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent className="glass-card">
+            <AlertDialogHeader>
+              <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center text-destructive mb-4">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <AlertDialogTitle className="font-headline uppercase tracking-tighter">System Data Purge</AlertDialogTitle>
+              <AlertDialogDescription className="text-sm">
+                This action is irreversible. It will permanently delete **all** employees and attendance logs from the database.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="rounded-lg text-sm" disabled={resetting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={(e) => { e.preventDefault(); handleResetData(); }}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-lg text-sm"
+                disabled={resetting}
+              >
+                {resetting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                Purge All Data
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
         <Button 
           variant="ghost" 
           className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10 font-semibold"
