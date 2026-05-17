@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -12,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Plus, Search, Clock, Loader2, Key, Edit2, Trash2, MoreHorizontal, Calendar } from 'lucide-react';
+import { Plus, Search, Clock, Loader2, Key, Edit2, Trash2, MoreHorizontal, Calendar, Eye, EyeOff } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -32,6 +31,7 @@ export default function WorkersManagement() {
   const [search, setSearch] = useState('');
   const [loadingAction, setLoadingAction] = useState(false);
   const [selectedWorker, setSelectedWorker] = useState<any>(null);
+  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
 
   const workersQuery = useMemo(() => firestore ? query(collection(firestore, 'employees'), orderBy('createdAt', 'desc')) : null, [firestore]);
   const { data: workers, loading } = useCollection(workersQuery);
@@ -45,6 +45,10 @@ export default function WorkersManagement() {
     targetClockOut: '17:00',
     weeklyHoliday: 'Sunday'
   });
+
+  const togglePasswordVisibility = (id: string) => {
+    setShowPasswords(prev => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,6 +90,7 @@ export default function WorkersManagement() {
     const updateData = {
       name: selectedWorker.name,
       email: selectedWorker.email,
+      password: selectedWorker.password,
       salary: Number(selectedWorker.salary),
       targetClockIn: selectedWorker.targetClockIn,
       targetClockOut: selectedWorker.targetClockOut,
@@ -217,7 +222,7 @@ export default function WorkersManagement() {
               placeholder="Search by name..." 
               className="bg-transparent border-none outline-none text-sm w-full"
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={e => setSearch(search)}
             />
           </div>
         </CardHeader>
@@ -230,6 +235,7 @@ export default function WorkersManagement() {
                 <TableHeader>
                   <TableRow className="border-white/5 bg-secondary/20">
                     <TableHead>Employee</TableHead>
+                    <TableHead>Portal Access</TableHead>
                     <TableHead>Salary</TableHead>
                     <TableHead>Holiday</TableHead>
                     <TableHead>Schedule</TableHead>
@@ -243,6 +249,21 @@ export default function WorkersManagement() {
                         <div className="flex flex-col">
                           <span>{worker.name}</span>
                           <span className="text-[10px] text-muted-foreground font-normal">{worker.email}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono bg-secondary/50 px-2 py-1 rounded border border-white/5 min-w-[80px]">
+                            {showPasswords[worker.id] ? worker.password : '••••••••'}
+                          </span>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6" 
+                            onClick={() => togglePasswordVisibility(worker.id)}
+                          >
+                            {showPasswords[worker.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                          </Button>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -318,14 +339,24 @@ export default function WorkersManagement() {
                   onChange={e => setSelectedWorker({...selectedWorker, name: e.target.value})} 
                 />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Email</Label>
-                <Input 
-                  type="email" 
-                  required 
-                  value={selectedWorker.email} 
-                  onChange={e => setSelectedWorker({...selectedWorker, email: e.target.value})} 
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label className="text-xs">Email</Label>
+                  <Input 
+                    type="email" 
+                    required 
+                    value={selectedWorker.email} 
+                    onChange={e => setSelectedWorker({...selectedWorker, email: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Portal Password</Label>
+                  <Input 
+                    required 
+                    value={selectedWorker.password} 
+                    onChange={e => setSelectedWorker({...selectedWorker, password: e.target.value})} 
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
