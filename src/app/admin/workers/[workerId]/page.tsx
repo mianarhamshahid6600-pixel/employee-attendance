@@ -5,7 +5,7 @@ import { useDoc, useFirestore, useCollection } from '@/firebase';
 import { doc, query, collection, where, updateDoc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Clock, History, Timer, TrendingUp, Loader2, Star, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Clock, History, Timer, TrendingUp, Loader2, Star, Sparkles, Receipt, Wallet, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -98,7 +98,6 @@ export default function WorkerDetails() {
       const holidayDayIndex = DAYS_MAP[employee.weeklyHoliday] ?? 0;
       const isHoliday = logDayIndex === holidayDayIndex;
 
-      // Scheduled Window
       let targetIn = parse(employee.targetClockIn, 'HH:mm', baseDate);
       let targetOut = parse(employee.targetClockOut, 'HH:mm', baseDate);
       if (isBefore(targetOut, targetIn)) {
@@ -106,7 +105,6 @@ export default function WorkerDetails() {
       }
       const scheduledDuration = differenceInMinutes(targetOut, targetIn);
 
-      // Actual Window
       let actualIn = parse(log.clockIn, 'HH:mm', baseDate);
       let actualOut = log.clockOut ? parse(log.clockOut, 'HH:mm', baseDate) : null;
       
@@ -115,7 +113,6 @@ export default function WorkerDetails() {
       }
 
       let lateMins = 0;
-      // Late arrival doesn't count on holidays or special events
       if (!isHoliday && !log.isEvent && isAfter(actualIn, targetIn)) {
         lateMins = differenceInMinutes(actualIn, targetIn);
       }
@@ -126,16 +123,12 @@ export default function WorkerDetails() {
 
       if (actualOut) {
         exactMins = differenceInMinutes(actualOut, actualIn);
-
-        // HOLIDAY LOGIC: If it's a holiday or a marked event, EVERYTHING is overtime
         if (isHoliday || log.isEvent) {
           overtimeMins = exactMins;
         } else {
-          // Early Departure (Only on regular days)
           if (isBefore(actualOut, targetOut)) {
             earlyGoMins = differenceInMinutes(targetOut, actualOut);
           }
-          // Regular Overtime (Anything beyond scheduled duration)
           if (exactMins > scheduledDuration) {
             overtimeMins = exactMins - scheduledDuration;
           }
@@ -156,6 +149,7 @@ export default function WorkerDetails() {
       totalOvertimeMins: 0,
       totalExactMins: 0,
       baseEarned: 0,
+      overtimeEarned: 0,
       totalDeductions: 0,
       netSalary: 0,
     };
@@ -193,11 +187,15 @@ export default function WorkerDetails() {
       else if (metrics.lateMins > 15) latePenaltyCount++;
     });
 
-    const dailyRate = (Number(worker.salary) || 0) / 30;
+    const monthlyBase = Number(worker.salary) || 0;
+    const dailyRate = monthlyBase / 30;
+    const hourlyRate = dailyRate / 8;
+    const overtimeRate = hourlyRate * 1.5;
+
     const baseEarned = dailyRate * monthlyLogs.length;
-    // Simple deduction model: 500 for late, 1000 for very late
+    const overtimeEarned = (totalOvertimeMins / 60) * overtimeRate;
     const totalDeductions = (latePenaltyCount * 500) + (veryLatePenaltyCount * 1000);
-    const netSalary = Math.max(0, baseEarned - totalDeductions);
+    const netSalary = Math.max(0, baseEarned + overtimeEarned - totalDeductions);
 
     return {
       daysWorked: monthlyLogs.length,
@@ -206,6 +204,7 @@ export default function WorkerDetails() {
       totalOvertimeMins,
       totalExactMins,
       baseEarned,
+      overtimeEarned,
       totalDeductions,
       netSalary,
     };
@@ -242,14 +241,14 @@ export default function WorkerDetails() {
     <div className="p-4 md:p-8 space-y-6 md:space-y-8 font-body">
       <header className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <Link href="/admin/workers">
               <Button variant="ghost" size="icon" className="rounded-full shrink-0 h-9 w-9"><ArrowLeft className="w-5 h-5" /></Button>
             </Link>
             <div className="min-w-0">
               <h1 className="text-2xl md:text-3xl font-bold font-headline uppercase tracking-tighter truncate">{worker.name}</h1>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-[10px] font-bold uppercase tracking-wider mt-0.5">
-                <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-primary" /> <span>Shift: {formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}</span></div>
+                <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-primary" /> <span>{formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}</span></div>
                 <div className="flex items-center gap-1.5"><Star className="w-3.5 h-3.5 text-orange-500" /> <span>Holiday: {worker.weeklyHoliday}</span></div>
               </div>
             </div>
@@ -257,13 +256,48 @@ export default function WorkerDetails() {
           <ThemeToggle />
         </div>
 
-        <Card className="bg-primary/5 border-primary/20 p-5 rounded-2xl flex flex-col items-center md:items-end shadow-xl shadow-primary/5">
-          <p className="text-[10px] uppercase font-bold text-primary/70 tracking-widest mb-1">Estimated Net Payout (Monthly)</p>
-          <div className="text-2xl md:text-3xl font-bold font-headline text-primary tracking-tighter">
-            PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-          </div>
-          <p className="text-[9px] text-muted-foreground font-bold mt-1 text-center md:text-right">Calculated for {payrollSummary.daysWorked} active workdays</p>
-        </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card className="lg:col-span-2 bg-primary/5 border-primary/20 p-6 rounded-2xl shadow-xl shadow-primary/5 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div className="space-y-1 text-center md:text-left">
+              <p className="text-[10px] uppercase font-black text-primary/70 tracking-widest">Net Payout Prediction</p>
+              <div className="text-4xl md:text-5xl font-bold font-headline text-primary tracking-tighter">
+                PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <p className="text-[9px] text-muted-foreground font-bold">Estimated for current month ({payrollSummary.daysWorked} days)</p>
+            </div>
+            <div className="flex flex-col gap-2 w-full md:w-auto">
+              <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1">
+                <span className="text-muted-foreground">Base (Earned)</span>
+                <span>PKR {payrollSummary.baseEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              </div>
+              <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1 text-green-500">
+                <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Overtime</span>
+                <span>+PKR {payrollSummary.overtimeEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              </div>
+              <div className="flex items-center justify-between gap-8 text-[11px] font-bold text-destructive">
+                <span className="flex items-center gap-1"><AlertCircle className="w-3 h-3" /> Deductions</span>
+                <span>-PKR {payrollSummary.totalDeductions.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="bg-secondary/20 border-white/5 p-6 rounded-2xl flex flex-col justify-center">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-lg bg-background/50 border border-white/10"><Receipt className="w-5 h-5 text-accent" /></div>
+              <div className="space-y-0.5">
+                <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Contract Salary</p>
+                <p className="text-xl font-bold font-headline">PKR {Number(worker.salary).toLocaleString()}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-background/50 border border-white/10"><Wallet className="w-5 h-5 text-primary" /></div>
+              <div className="space-y-0.5">
+                <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Daily Rate</p>
+                <p className="text-xl font-bold font-headline">PKR {(Number(worker.salary)/30).toLocaleString(undefined, {maximumFractionDigits:0})}</p>
+              </div>
+            </div>
+          </Card>
+        </div>
       </header>
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
