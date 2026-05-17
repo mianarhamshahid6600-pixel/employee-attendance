@@ -48,7 +48,6 @@ export default function ClockingPage() {
         const data = snap.docs[0].data();
         const record = { id: snap.docs[0].id, ...data };
         
-        // Only consider it an active session if clockOut is missing
         if (!record.clockOut) {
           setActiveRecord(record);
         } else {
@@ -87,7 +86,6 @@ export default function ClockingPage() {
     const todayStr = format(now, 'yyyy-MM-dd');
     const timeStr = format(now, 'HH:mm');
 
-    // Case 1: Start Shift
     if (!activeRecord) {
       const targetTime = parse(worker.targetClockIn, 'HH:mm', now);
       const lateThreshold = addMinutes(targetTime, 30);
@@ -128,31 +126,32 @@ export default function ClockingPage() {
         })
         .finally(() => setLoading(false));
     } 
-    // Case 2: End Active Shift
     else {
       try {
         const clockInTime = parse(`${activeRecord.date} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date());
-        
         let actualClockIn = clockInTime;
         let actualClockOut = now;
         
-        // Calculate worked minutes handling potential day-boundary crossings
         if (isBefore(actualClockOut, actualClockIn)) {
           actualClockOut = addHours(actualClockOut, 24);
         }
         
         const workedMins = differenceInMinutes(actualClockOut, actualClockIn);
-        const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
         
+        const baseDate = parse(activeRecord.date, 'yyyy-MM-dd', new Date());
+        let targetIn = parse(worker.targetClockIn, 'HH:mm', baseDate);
+        let targetOut = parse(worker.targetClockOut, 'HH:mm', baseDate);
+        if (isBefore(targetOut, targetIn)) {
+          targetOut = addDays(targetOut, 1);
+        }
+        const scheduledDuration = differenceInMinutes(targetOut, targetIn);
+
         let status = activeRecord.status;
         if (isBefore(now, targetOut)) {
           status = 'early-departure';
-        } else if (isAfter(now, targetOut) && status === 'on-time') {
-          // If they were on time but stayed late, we can mark as overtime
-          const overtimeThreshold = addMinutes(targetOut, 15);
-          if (isAfter(now, overtimeThreshold)) {
-            status = 'overtime';
-          }
+        } else if (workedMins > scheduledDuration || isBefore(actualClockIn, targetIn)) {
+          // Mark as overtime if total minutes exceed scheduled OR they arrived early
+          status = 'overtime';
         }
 
         const recordRef = doc(firestore, 'attendance', activeRecord.id);
@@ -164,7 +163,7 @@ export default function ClockingPage() {
 
         updateDoc(recordRef, updateData)
           .then(() => {
-            setActiveRecord(null); // Clear active shift so they can start a new one
+            setActiveRecord(null);
             toast({ title: "Session Ended", description: `Clocked out at ${format(now, 'hh:mm a')}` });
           })
           .catch(async (err) => {

@@ -120,7 +120,6 @@ export default function WorkerDetails() {
       }
 
       let lateMins = 0;
-      // If it's not a holiday and not marked as a pure overtime event, check lateness
       if (!isHoliday && !log.isEvent && isAfter(actualIn, targetIn)) {
         lateMins = differenceInMinutes(actualIn, targetIn);
       }
@@ -134,16 +133,26 @@ export default function WorkerDetails() {
         if (isHoliday || log.isEvent) {
           overtimeMins = exactMins;
         } else {
+          // Overtime calculation: Early arrival + Late stay
+          if (isBefore(actualIn, targetIn)) {
+            overtimeMins += differenceInMinutes(targetIn, actualIn);
+          }
+          if (isAfter(actualOut, targetOut)) {
+            overtimeMins += differenceInMinutes(actualOut, targetOut);
+          }
+          
+          // Early Departure
           if (isBefore(actualOut, targetOut)) {
-            earlyGoMins = differenceInMinutes(targetOut, actualOut);
+            earlyGoMins = Math.max(0, differenceInMinutes(targetOut, actualOut));
           }
-          if (exactMins > scheduledDuration) {
-            overtimeMins = exactMins - scheduledDuration;
-          }
+        }
+      } else {
+        // Handle case where session is still active but they arrived early
+        if (isBefore(actualIn, targetIn)) {
+           overtimeMins += differenceInMinutes(targetIn, actualIn);
         }
       }
 
-      // If marked as absent, work hours are zeroed out but late penalty might still apply (Dual Penalty)
       if (log.isAbsent) {
         return { lateMins, earlyGoMins: 0, overtimeMins: 0, exactMins: 0, isHoliday, isAbsentOverride: true, scheduledDuration };
       }
@@ -214,6 +223,7 @@ export default function WorkerDetails() {
       }
     });
 
+    // Earnings = Potential earnings for the days they appeared - Late/Early deductions + Overtime
     const basePotential = monthlyLogs.length * dailyRate;
     const totalDeductions = ((totalLateMins + totalEarlyMins + totalAbsentPenaltyMins) / 60) * hourlyRate;
     const overtimeEarned = (totalOvertimeMins / 60) * hourlyRate;
