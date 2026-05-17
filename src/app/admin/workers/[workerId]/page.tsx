@@ -23,7 +23,7 @@ const DAYS_MAP: Record<string, number> = {
 
 export default function WorkerDetails() {
   const params = useParams();
-  const workerId = typeof params?.workerId === 'string' ? params.workerId : undefined;
+  const workerId = params?.workerId as string;
   
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -115,6 +115,7 @@ export default function WorkerDetails() {
       }
 
       let lateMins = 0;
+      // Late arrival doesn't count on holidays or special events
       if (!isHoliday && !log.isEvent && isAfter(actualIn, targetIn)) {
         lateMins = differenceInMinutes(actualIn, targetIn);
       }
@@ -126,15 +127,15 @@ export default function WorkerDetails() {
       if (actualOut) {
         exactMins = differenceInMinutes(actualOut, actualIn);
 
-        // If it's a holiday or a marked event, EVERYTHING is overtime
+        // HOLIDAY LOGIC: If it's a holiday or a marked event, EVERYTHING is overtime
         if (isHoliday || log.isEvent) {
           overtimeMins = exactMins;
         } else {
-          // Early Departure
+          // Early Departure (Only on regular days)
           if (isBefore(actualOut, targetOut)) {
             earlyGoMins = differenceInMinutes(targetOut, actualOut);
           }
-          // Regular Overtime
+          // Regular Overtime (Anything beyond scheduled duration)
           if (exactMins > scheduledDuration) {
             overtimeMins = exactMins - scheduledDuration;
           }
@@ -194,6 +195,7 @@ export default function WorkerDetails() {
 
     const dailyRate = (Number(worker.salary) || 0) / 30;
     const baseEarned = dailyRate * monthlyLogs.length;
+    // Simple deduction model: 500 for late, 1000 for very late
     const totalDeductions = (latePenaltyCount * 500) + (veryLatePenaltyCount * 1000);
     const netSalary = Math.max(0, baseEarned - totalDeductions);
 
@@ -215,6 +217,7 @@ export default function WorkerDetails() {
       case 'late': return 'bg-orange-500/10 text-orange-500';
       case 'very-late': return 'bg-red-500/10 text-red-500';
       case 'early-departure': return 'bg-yellow-500/10 text-yellow-500';
+      case 'overtime': return 'bg-primary/10 text-primary';
       default: return 'bg-blue-500/10 text-blue-500';
     }
   };
@@ -287,7 +290,7 @@ export default function WorkerDetails() {
                   <TableHead className="text-[10px] uppercase font-bold text-orange-500">Late</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-yellow-500">Early Go</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-green-500">Overtime</TableHead>
-                  <TableHead className="text-[10px] uppercase font-bold">Mark Event</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold">Special</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-right text-primary">Exact Work</TableHead>
                 </TableRow>
               </TableHeader>
@@ -334,7 +337,7 @@ export default function WorkerDetails() {
                             : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/40 border border-white/5'
                           }`}
                         >
-                          {loadingRecordId === log.id ? <Loader2 className="w-3 h-3 animate-spin" /> : log.isEvent ? <><Sparkles className="w-2.5 h-2.5" /> Special Event</> : <><Clock className="w-2.5 h-2.5" /> Normal Day</>}
+                          {loadingRecordId === log.id ? <Loader2 className="w-3 h-3 animate-spin" /> : log.isEvent ? <><Sparkles className="w-2.5 h-2.5" /> Event ON</> : <><Clock className="w-2.5 h-2.5" /> Mark Event</>}
                         </Button>
                       </TableCell>
                       <TableCell className="text-right text-primary text-[11px] font-bold">{formatDuration(metrics.exactMins)}</TableCell>
