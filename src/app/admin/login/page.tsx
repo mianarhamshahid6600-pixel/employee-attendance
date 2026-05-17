@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -13,8 +12,8 @@ import { useToast } from '@/hooks/use-toast';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 
 export default function AdminLoginPage() {
-  const [email, setEmail] = useState('salifyofficial@gmail.com');
-  const [password, setPassword] = useState('0000');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const auth = useAuth();
   const router = useRouter();
@@ -71,6 +70,7 @@ export default function AdminLoginPage() {
                 value={email} 
                 onChange={(e) => setEmail(e.target.value)} 
                 disabled={loading}
+                autoComplete="off"
               />
             </div>
             <div className="space-y-2">
@@ -83,8 +83,8 @@ export default function AdminLoginPage() {
                 onChange={(e) => setPassword(e.target.value)} 
                 required
                 disabled={loading}
+                autoComplete="new-password"
               />
-              <p className="text-[10px] text-muted-foreground italic">Default admin: salifyofficial@gmail.com / 0000</p>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
