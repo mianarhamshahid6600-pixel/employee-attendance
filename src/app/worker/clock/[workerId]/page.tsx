@@ -2,11 +2,11 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc, useFirestore } from '@/firebase';
-import { doc, setDoc, query, collection, where, getDocs, limit, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, query, collection, where, getDocs, limit, updateDoc, orderBy } from 'firebase/firestore';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Power, MapPin, Loader2, ArrowLeft, LogOut, Clock, RefreshCcw } from 'lucide-react';
-import { format, differenceInMinutes, parse, addMinutes, isAfter, isBefore } from 'date-fns';
+import { format, differenceInMinutes, parse, addMinutes, isAfter, isBefore, addHours } from 'date-fns';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -31,26 +31,57 @@ export default function ClockingPage() {
 
   const { data: worker } = useDoc(workerDocRef);
 
-  const fetchTodayRecord = useCallback(async (showToast = false) => {
+  const fetchActiveRecord = useCallback(async (showToast = false) => {
     if (!firestore || !workerId) return;
     if (showToast) setSyncing(true);
     
-    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    // Query for the absolute latest record for this worker to check 24h status
     const q = query(
       collection(firestore, 'attendance'),
       where('employeeId', '==', workerId),
-      where('date', '==', todayStr),
+      orderBy('date', 'desc'),
       limit(1)
     );
+
     try {
       const snap = await getDocs(q);
       if (!snap.empty) {
-        setActiveRecord({ id: snap.docs[0].id, ...snap.docs[0].data() });
+        const data = snap.docs[0].data();
+        const record = { id: snap.docs[0].id, ...data };
+        
+        // 24 Hour Logic:
+        // If the record has no clockOut, check if it started more than 24 hours ago.
+        // If it did, we treat it as expired and allow a new shift.
+        if (!record.clockOut) {
+          try {
+            const clockInTime = parse(`${record.date} ${record.clockIn}`, 'yyyy-MM-dd HH:mm', new Date());
+            const expiryTime = addHours(clockInTime, 24);
+            
+            if (isAfter(new Date(), expiryTime)) {
+              // Shift expired (lasted > 24h without clock out)
+              setActiveRecord(null);
+            } else {
+              setActiveRecord(record);
+            }
+          } catch (e) {
+            setActiveRecord(record);
+          }
+        } else {
+          // If clocked out, check if it was done today. 
+          // Usually, workers only start one shift per calendar day in this context.
+          const todayStr = format(new Date(), 'yyyy-MM-dd');
+          if (record.date === todayStr) {
+            setActiveRecord(record);
+          } else {
+            setActiveRecord(null);
+          }
+        }
       } else {
         setActiveRecord(null);
       }
+      
       if (showToast) {
-        toast({ title: "Sync Complete", description: "Your attendance record is up to date." });
+        toast({ title: "Sync Complete", description: "Your shift status is up to date." });
       }
     } catch (err) {
       console.error("Error fetching record:", err);
@@ -62,17 +93,18 @@ export default function ClockingPage() {
   useEffect(() => {
     const timer = setInterval(() => {
       const now = new Date();
+      // Auto refresh on date change
       if (format(now, 'yyyy-MM-dd') !== format(currentTime, 'yyyy-MM-dd')) {
-        fetchTodayRecord();
+        fetchActiveRecord();
       }
       setCurrentTime(now);
     }, 1000);
     return () => clearInterval(timer);
-  }, [currentTime, fetchTodayRecord]);
+  }, [currentTime, fetchActiveRecord]);
 
   useEffect(() => {
-    fetchTodayRecord();
-  }, [fetchTodayRecord]);
+    fetchActiveRecord();
+  }, [fetchActiveRecord]);
 
   const handleClock = async () => {
     if (!firestore || !worker || !workerId) return;
@@ -82,7 +114,8 @@ export default function ClockingPage() {
     const todayStr = format(now, 'yyyy-MM-dd');
     const timeStr = format(now, 'HH:mm');
 
-    if (!activeRecord) {
+    // Case 1: Start Shift
+    if (!activeRecord || activeRecord.clockOut) {
       const targetTime = parse(worker.targetClockIn, 'HH:mm', now);
       const lateThreshold = addMinutes(targetTime, 30);
       const veryLateThreshold = addMinutes(targetTime, 60);
@@ -121,36 +154,43 @@ export default function ClockingPage() {
           errorEmitter.emit('permission-error', error);
         })
         .finally(() => setLoading(false));
-    } else if (!activeRecord.clockOut) {
-      const workedMins = differenceInMinutes(now, parse(`${activeRecord.date} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date()));
-      const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
-      
-      let status = activeRecord.status;
-      if (isBefore(now, targetOut)) {
-        status = 'early-departure';
+    } 
+    // Case 2: End Shift
+    else if (!activeRecord.clockOut) {
+      try {
+        const clockInTime = parse(`${activeRecord.date} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date());
+        const workedMins = differenceInMinutes(now, clockInTime);
+        const targetOut = parse(worker.targetClockOut, 'HH:mm', now);
+        
+        let status = activeRecord.status;
+        if (isBefore(now, targetOut)) {
+          status = 'early-departure';
+        }
+
+        const recordRef = doc(firestore, 'attendance', activeRecord.id);
+        const updateData = {
+          clockOut: timeStr,
+          workedMinutes: workedMins,
+          status
+        };
+
+        updateDoc(recordRef, updateData)
+          .then(() => {
+            setActiveRecord({ ...activeRecord, ...updateData });
+            toast({ title: "Shift Completed", description: `Session ended at ${format(now, 'hh:mm a')}` });
+          })
+          .catch(async (err) => {
+            const error = new FirestorePermissionError({
+              path: recordRef.path,
+              operation: 'update',
+              requestResourceData: updateData,
+            });
+            errorEmitter.emit('permission-error', error);
+          })
+          .finally(() => setLoading(false));
+      } catch (e) {
+        setLoading(false);
       }
-
-      const recordRef = doc(firestore, 'attendance', activeRecord.id);
-      const updateData = {
-        clockOut: timeStr,
-        workedMinutes: workedMins,
-        status
-      };
-
-      updateDoc(recordRef, updateData)
-        .then(() => {
-          setActiveRecord({ ...activeRecord, ...updateData });
-          toast({ title: "Shift Completed", description: `Session ended at ${format(now, 'hh:mm a')}` });
-        })
-        .catch(async (err) => {
-          const error = new FirestorePermissionError({
-            path: recordRef.path,
-            operation: 'update',
-            requestResourceData: updateData,
-          });
-          errorEmitter.emit('permission-error', error);
-        })
-        .finally(() => setLoading(false));
     }
   };
 
@@ -164,6 +204,9 @@ export default function ClockingPage() {
   };
 
   if (!worker) return <div className="p-20 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" /></div>;
+
+  const isShiftActive = activeRecord && !activeRecord.clockOut;
+  const isShiftDoneToday = activeRecord && activeRecord.clockOut;
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6 flex flex-col items-center font-body">
@@ -181,7 +224,7 @@ export default function ClockingPage() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => fetchTodayRecord(true)}
+              onClick={() => fetchActiveRecord(true)}
               disabled={syncing}
               className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-bold uppercase tracking-wider"
             >
@@ -222,15 +265,15 @@ export default function ClockingPage() {
             <div className="relative">
               <div className={cn(
                 "absolute inset-0 blur-3xl rounded-full transition-all duration-700 opacity-20 scale-125",
-                activeRecord?.clockIn && !activeRecord?.clockOut ? 'bg-destructive' : 'bg-primary'
+                isShiftActive ? 'bg-destructive' : 'bg-primary'
               )} />
               
               <Button 
                 onClick={handleClock}
-                disabled={loading || activeRecord?.clockOut}
+                disabled={loading || isShiftDoneToday}
                 className={cn(
                   "relative w-40 h-40 md:w-48 md:h-48 rounded-full flex flex-col gap-2 md:gap-3 transition-all duration-500 shadow-2xl border-[4px]",
-                  activeRecord?.clockIn && !activeRecord?.clockOut
+                  isShiftActive
                     ? 'bg-background hover:bg-destructive/5 border-destructive text-destructive' 
                     : 'bg-background hover:bg-primary/5 border-primary text-primary'
                 )}
@@ -241,7 +284,7 @@ export default function ClockingPage() {
                   <>
                     <Power className="w-10 h-10 md:w-12 md:h-12" />
                     <span className="font-bold text-base md:text-lg uppercase tracking-tight">
-                      {activeRecord?.clockIn && !activeRecord?.clockOut ? 'End Shift' : (activeRecord?.clockOut ? 'Done' : 'Start')}
+                      {isShiftActive ? 'End Shift' : (isShiftDoneToday ? 'Shift Done' : 'Start Shift')}
                     </span>
                   </>
                 )}
@@ -274,7 +317,7 @@ export default function ClockingPage() {
 
         <Card className="glass-card p-5 md:p-6 border-white/5 shadow-lg">
           <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest text-muted-foreground mb-3 border-b border-white/5 pb-2">
-            <span>Shift Target</span>
+            <span>Daily Shift Target</span>
             <Clock className="w-3.5 h-3.5" />
           </div>
           <div className="flex justify-between items-end">
