@@ -152,6 +152,7 @@ export default function WorkerDetails() {
       overtimeEarned: 0,
       totalDeductions: 0,
       netSalary: 0,
+      hourlyRate: 0,
     };
 
     if (!worker || !logs) return defaults;
@@ -188,12 +189,16 @@ export default function WorkerDetails() {
     });
 
     const monthlyBase = Number(worker.salary) || 0;
-    const dailyRate = monthlyBase / 30;
-    const hourlyRate = dailyRate / 8;
-    const overtimeRate = hourlyRate * 1.5;
+    const hourlyRate = (monthlyBase / 30) / 8; // Assuming 8hr shift context for rate derivation
+    const overtimeRateMultiplier = 1.5;
 
-    const baseEarned = dailyRate * monthlyLogs.length;
-    const overtimeEarned = (totalOvertimeMins / 60) * overtimeRate;
+    // Base Earned: Based on non-overtime minutes worked
+    const regularMins = Math.max(0, totalExactMins - totalOvertimeMins);
+    const baseEarned = (regularMins / 60) * hourlyRate;
+    
+    // Overtime Earned: Based on overtime minutes
+    const overtimeEarned = (totalOvertimeMins / 60) * (hourlyRate * overtimeRateMultiplier);
+    
     const totalDeductions = (latePenaltyCount * 500) + (veryLatePenaltyCount * 1000);
     const netSalary = Math.max(0, baseEarned + overtimeEarned - totalDeductions);
 
@@ -207,6 +212,7 @@ export default function WorkerDetails() {
       overtimeEarned,
       totalDeductions,
       netSalary,
+      hourlyRate,
     };
   }, [worker, logs]);
 
@@ -263,15 +269,15 @@ export default function WorkerDetails() {
               <div className="text-4xl md:text-5xl font-bold font-headline text-primary tracking-tighter">
                 PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
-              <p className="text-[9px] text-muted-foreground font-bold">Estimated for current month ({payrollSummary.daysWorked} days)</p>
+              <p className="text-[9px] text-muted-foreground font-bold">Calculated from {payrollSummary.totalExactMins > 0 ? formatDuration(payrollSummary.totalExactMins) : '0h'} worked</p>
             </div>
             <div className="flex flex-col gap-2 w-full md:w-auto">
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1">
-                <span className="text-muted-foreground">Base (Earned)</span>
+                <span className="text-muted-foreground">Regular Hours</span>
                 <span>PKR {payrollSummary.baseEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1 text-green-500">
-                <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Overtime</span>
+                <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Overtime (1.5x)</span>
                 <span>+PKR {payrollSummary.overtimeEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold text-destructive">
@@ -292,8 +298,8 @@ export default function WorkerDetails() {
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-background/50 border border-white/10"><Wallet className="w-5 h-5 text-primary" /></div>
               <div className="space-y-0.5">
-                <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Daily Rate</p>
-                <p className="text-xl font-bold font-headline">PKR {(Number(worker.salary)/30).toLocaleString(undefined, {maximumFractionDigits:0})}</p>
+                <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Hourly Rate</p>
+                <p className="text-xl font-bold font-headline">PKR {payrollSummary.hourlyRate.toLocaleString(undefined, {maximumFractionDigits:0})}</p>
               </div>
             </div>
           </Card>
