@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { format, subDays } from 'date-fns';
+import { format, subDays, addMinutes, parse } from 'date-fns';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { auth } = useAuth();
@@ -106,7 +106,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           name: 'Sara Khan', 
           email: 'sara@attendflow.com', 
           password: 'password123', 
-          salary: 75000, 
+          salary: 82000, 
           targetClockIn: '10:00', 
           targetClockOut: '18:00', 
           weeklyHoliday: 'Saturday', 
@@ -117,9 +117,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           name: 'Zain Malik', 
           email: 'zain@attendflow.com', 
           password: 'password123', 
-          salary: 45000, 
-          targetClockIn: '08:30', 
-          targetClockOut: '16:30', 
+          salary: 42000, 
+          targetClockIn: '08:00', 
+          targetClockOut: '16:00', 
+          weeklyHoliday: 'Sunday', 
+          createdAt: new Date().toISOString() 
+        },
+        { 
+          id: 'worker-4', 
+          name: 'Fatima Ali', 
+          email: 'fatima@attendflow.com', 
+          password: 'password123', 
+          salary: 68000, 
+          targetClockIn: '11:00', 
+          targetClockOut: '19:00', 
+          weeklyHoliday: 'Friday', 
+          createdAt: new Date().toISOString() 
+        },
+        { 
+          id: 'worker-5', 
+          name: 'Umer Sheikh', 
+          email: 'umer@attendflow.com', 
+          password: 'password123', 
+          salary: 48000, 
+          targetClockIn: '09:30', 
+          targetClockOut: '17:30', 
           weeklyHoliday: 'Sunday', 
           createdAt: new Date().toISOString() 
         }
@@ -129,33 +151,55 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         const empRef = doc(firestore, 'employees', emp.id);
         batch.set(empRef, emp);
 
-        // Seed 7 days of attendance
-        for (let i = 0; i < 7; i++) {
+        // Seed 10 days of attendance
+        for (let i = 0; i < 10; i++) {
           const date = subDays(new Date(), i);
           const dateStr = format(date, 'yyyy-MM-dd');
           const attId = `seed-${emp.id}-${dateStr}`;
           const attRef = doc(firestore, 'attendance', attId);
           
-          const statuses = ['on-time', 'on-time', 'on-time', 'late', 'early-departure', 'overtime'];
+          const statuses = ['on-time', 'on-time', 'on-time', 'late', 'very-late', 'early-departure', 'overtime'];
           const status = statuses[Math.floor(Math.random() * statuses.length)];
+          
+          let clockIn = emp.targetClockIn;
+          let clockOut = emp.targetClockOut;
+          let workedMinutes = 480;
+
+          const baseDate = new Date();
+          const targetInTime = parse(emp.targetClockIn, 'HH:mm', baseDate);
+          const targetOutTime = parse(emp.targetClockOut, 'HH:mm', baseDate);
+
+          if (status === 'late') {
+            clockIn = format(addMinutes(targetInTime, 15 + Math.floor(Math.random() * 30)), 'HH:mm');
+            workedMinutes -= 30;
+          } else if (status === 'very-late') {
+            clockIn = format(addMinutes(targetInTime, 65 + Math.floor(Math.random() * 60)), 'HH:mm');
+            workedMinutes -= 90;
+          } else if (status === 'early-departure') {
+            clockOut = format(addMinutes(targetOutTime, -(20 + Math.floor(Math.random() * 40))), 'HH:mm');
+            workedMinutes -= 40;
+          } else if (status === 'overtime') {
+            clockOut = format(addMinutes(targetOutTime, 60 + Math.floor(Math.random() * 120)), 'HH:mm');
+            workedMinutes += 90;
+          }
 
           batch.set(attRef, {
             id: attId,
             employeeId: emp.id,
             date: dateStr,
-            clockIn: emp.targetClockIn,
-            clockOut: emp.targetClockOut,
+            clockIn: clockIn,
+            clockOut: clockOut,
             status: status,
-            workedMinutes: 480,
-            isEvent: false
+            workedMinutes: workedMinutes,
+            isEvent: status === 'overtime'
           });
         }
       });
 
       await batch.commit();
       toast({
-        title: "Sample Data Injected",
-        description: "Standard workforce profile has been successfully seeded.",
+        title: "High-Fidelity Sample Data Injected",
+        description: "A diverse workforce profile has been successfully seeded across multiple shifts.",
       });
       router.refresh();
     } catch (error: any) {
