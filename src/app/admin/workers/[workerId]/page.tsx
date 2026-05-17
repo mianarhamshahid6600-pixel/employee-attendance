@@ -169,13 +169,13 @@ export default function WorkerDetails() {
   if (workerLoading) return (
     <div className="p-20 flex flex-col items-center gap-4 text-muted-foreground">
       <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      <p className="italic font-medium">Opening employee file...</p>
+      <p className="font-medium">Opening employee file...</p>
     </div>
   );
 
   if (!worker) return (
     <div className="p-8 text-center space-y-4">
-      <p className="text-muted-foreground italic">Employee record not found.</p>
+      <p className="text-muted-foreground">Employee record not found.</p>
       <Link href="/admin/workers">
         <Button variant="outline">Back to Directory</Button>
       </Link>
@@ -190,7 +190,7 @@ export default function WorkerDetails() {
             <Button variant="ghost" size="icon" className="rounded-full shrink-0"><ArrowLeft className="w-5 h-5" /></Button>
           </Link>
           <div className="min-w-0">
-            <h1 className="text-2xl md:text-4xl font-black font-headline uppercase italic tracking-tighter truncate">{worker.name}</h1>
+            <h1 className="text-2xl md:text-4xl font-black font-headline uppercase tracking-tighter truncate">{worker.name}</h1>
             <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium mt-1">
               <Clock className="w-3.5 h-3.5 text-primary" />
               <span>{formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}</span>
@@ -203,7 +203,7 @@ export default function WorkerDetails() {
           <div className="text-2xl md:text-3xl font-black font-headline text-primary tracking-tighter">
             PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
           </div>
-          <p className="text-[9px] text-muted-foreground font-bold italic mt-1 text-center md:text-right">Based on {payrollSummary.daysWorked} working days recorded</p>
+          <p className="text-[9px] text-muted-foreground font-bold mt-1 text-center md:text-right">Based on {payrollSummary.daysWorked} working days recorded</p>
         </Card>
       </header>
 
@@ -218,7 +218,7 @@ export default function WorkerDetails() {
       {/* History Matrix with Smooth Scroll */}
       <Card className="glass-card border-white/5 overflow-hidden">
         <CardHeader className="p-4 md:p-6 flex flex-row items-center justify-between bg-secondary/10 border-b border-white/5">
-          <CardTitle className="text-base md:text-lg font-headline flex items-center gap-2 italic uppercase tracking-tighter">
+          <CardTitle className="text-base md:text-lg font-headline flex items-center gap-2 uppercase tracking-tighter">
             <History className="w-5 h-5 text-accent" /> Shift Matrix
           </CardTitle>
         </CardHeader>
@@ -271,7 +271,7 @@ export default function WorkerDetails() {
             <ScrollBar orientation="horizontal" />
           </ScrollArea>
           {!logsLoading && sortedLogs.length === 0 && (
-            <div className="py-20 text-center text-muted-foreground italic font-medium text-sm">
+            <div className="py-20 text-center text-muted-foreground font-medium text-sm">
               No shift history recorded for this employee.
             </div>
           )}
