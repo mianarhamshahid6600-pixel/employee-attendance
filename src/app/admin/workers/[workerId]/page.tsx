@@ -170,6 +170,20 @@ export default function WorkerDetails() {
       }
     });
 
+    // Calculate scheduled hours based on the employee's contract
+    const baseDate = new Date();
+    let targetIn = parse(worker.targetClockIn, 'HH:mm', baseDate);
+    let targetOut = parse(worker.targetClockOut, 'HH:mm', baseDate);
+    if (isBefore(targetOut, targetIn)) {
+      targetOut = addDays(targetOut, 1);
+    }
+    const scheduledMins = differenceInMinutes(targetOut, targetIn);
+    const scheduledHours = scheduledMins / 60 || 8; // Default to 8 if zero
+
+    const monthlyBase = Number(worker.salary) || 0;
+    const hourlyRate = (monthlyBase / 30) / scheduledHours;
+    const overtimeRateMultiplier = 1.5;
+
     let totalLateMins = 0;
     let totalEarlyMins = 0;
     let totalOvertimeMins = 0;
@@ -187,10 +201,6 @@ export default function WorkerDetails() {
       if (metrics.lateMins > 60) veryLatePenaltyCount++;
       else if (metrics.lateMins > 15) latePenaltyCount++;
     });
-
-    const monthlyBase = Number(worker.salary) || 0;
-    const hourlyRate = (monthlyBase / 30) / 8; // Assuming 8hr shift context for rate derivation
-    const overtimeRateMultiplier = 1.5;
 
     // Base Earned: Based on non-overtime minutes worked
     const regularMins = Math.max(0, totalExactMins - totalOvertimeMins);
