@@ -2,7 +2,19 @@
 
 import { useAuth, useFirestore } from '@/firebase';
 import { useRouter, usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, BarChart3, LogOut, Menu, Trash2, AlertTriangle, Loader2, Activity } from 'lucide-react';
+import { 
+  LayoutDashboard, 
+  Users, 
+  BarChart3, 
+  LogOut, 
+  Menu, 
+  Trash2, 
+  AlertTriangle, 
+  Loader2, 
+  Activity, 
+  Database,
+  PlusCircle
+} from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
@@ -21,6 +33,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { format, subDays } from 'date-fns';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { auth } = useAuth();
@@ -30,6 +43,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [seeding, setSeeding] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
 
   if (pathname === '/admin/login') {
@@ -43,11 +57,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     try {
       const batch = writeBatch(firestore);
       
-      // Clear Employees
       const employeesSnap = await getDocs(collection(firestore, 'employees'));
       employeesSnap.forEach((d) => batch.delete(d.ref));
 
-      // Clear Attendance
       const attendanceSnap = await getDocs(collection(firestore, 'attendance'));
       attendanceSnap.forEach((d) => batch.delete(d.ref));
 
@@ -67,6 +79,93 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       });
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleAddSampleData = async () => {
+    if (!firestore) return;
+    setSeeding(true);
+
+    try {
+      const batch = writeBatch(firestore);
+      
+      const sampleEmployees = [
+        { 
+          id: 'worker-1', 
+          name: 'Ahmed Hassan', 
+          email: 'ahmed@attendflow.com', 
+          password: 'password123', 
+          salary: 55000, 
+          targetClockIn: '09:00', 
+          targetClockOut: '17:00', 
+          weeklyHoliday: 'Sunday', 
+          createdAt: new Date().toISOString() 
+        },
+        { 
+          id: 'worker-2', 
+          name: 'Sara Khan', 
+          email: 'sara@attendflow.com', 
+          password: 'password123', 
+          salary: 75000, 
+          targetClockIn: '10:00', 
+          targetClockOut: '18:00', 
+          weeklyHoliday: 'Saturday', 
+          createdAt: new Date().toISOString() 
+        },
+        { 
+          id: 'worker-3', 
+          name: 'Zain Malik', 
+          email: 'zain@attendflow.com', 
+          password: 'password123', 
+          salary: 45000, 
+          targetClockIn: '08:30', 
+          targetClockOut: '16:30', 
+          weeklyHoliday: 'Sunday', 
+          createdAt: new Date().toISOString() 
+        }
+      ];
+
+      sampleEmployees.forEach(emp => {
+        const empRef = doc(firestore, 'employees', emp.id);
+        batch.set(empRef, emp);
+
+        // Seed 7 days of attendance
+        for (let i = 0; i < 7; i++) {
+          const date = subDays(new Date(), i);
+          const dateStr = format(date, 'yyyy-MM-dd');
+          const attId = `seed-${emp.id}-${dateStr}`;
+          const attRef = doc(firestore, 'attendance', attId);
+          
+          const statuses = ['on-time', 'on-time', 'on-time', 'late', 'early-departure', 'overtime'];
+          const status = statuses[Math.floor(Math.random() * statuses.length)];
+
+          batch.set(attRef, {
+            id: attId,
+            employeeId: emp.id,
+            date: dateStr,
+            clockIn: emp.targetClockIn,
+            clockOut: emp.targetClockOut,
+            status: status,
+            workedMinutes: 480,
+            isEvent: false
+          });
+        }
+      });
+
+      await batch.commit();
+      toast({
+        title: "Sample Data Injected",
+        description: "Standard workforce profile has been successfully seeded.",
+      });
+      router.refresh();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Seeding Failed",
+        description: error.message || "An error occurred during data generation.",
+      });
+    } finally {
+      setSeeding(false);
     }
   };
 
@@ -105,6 +204,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Appearance</span>
           <ThemeToggle />
         </div>
+
+        <Button 
+          variant="ghost" 
+          disabled={seeding || resetting}
+          className="w-full justify-start text-muted-foreground hover:text-primary hover:bg-primary/10 font-semibold"
+          onClick={handleAddSampleData}
+        >
+          {seeding ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Database className="w-4 h-4 mr-2" />}
+          Add Sample Data
+        </Button>
 
         <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
           <AlertDialogTrigger asChild>
@@ -152,7 +261,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen bg-background flex flex-col lg:flex-row font-body">
-      {/* Mobile Top Nav */}
       <header className="lg:hidden flex items-center justify-between p-4 border-b border-white/5 bg-card/20 backdrop-blur-xl sticky top-0 z-50">
         <Link href="/admin/dashboard" className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20">
@@ -175,12 +283,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </header>
 
-      {/* Persistent Desktop Sidebar */}
       <aside className="w-64 border-r border-white/5 hidden lg:flex flex-col bg-card/20 backdrop-blur-xl shrink-0 h-screen sticky top-0">
         <SidebarContent />
       </aside>
 
-      {/* Main Content Area */}
       <main className="flex-1 min-w-0">
         <div className="max-w-7xl mx-auto">
           {children}
