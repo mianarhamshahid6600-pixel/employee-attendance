@@ -35,7 +35,7 @@ export default function ClockingPage() {
     if (!firestore || !workerId) return;
     if (showToast) setSyncing(true);
     
-    // Query for the absolute latest record for this worker to check 24h status
+    // Query for the absolute latest record for this worker
     const q = query(
       collection(firestore, 'attendance'),
       where('employeeId', '==', workerId),
@@ -49,16 +49,14 @@ export default function ClockingPage() {
         const data = snap.docs[0].data();
         const record = { id: snap.docs[0].id, ...data };
         
-        // 24 Hour Logic:
-        // If the record has no clockOut, check if it started more than 24 hours ago.
-        // If it did, we treat it as expired and allow a new shift.
         if (!record.clockOut) {
+          // Safety logic: If a shift started more than 24 hours ago and was never clocked out,
+          // we treat it as expired to allow the worker to start a fresh shift.
           try {
             const clockInTime = parse(`${record.date} ${record.clockIn}`, 'yyyy-MM-dd HH:mm', new Date());
             const expiryTime = addHours(clockInTime, 24);
             
             if (isAfter(new Date(), expiryTime)) {
-              // Shift expired (lasted > 24h without clock out)
               setActiveRecord(null);
             } else {
               setActiveRecord(record);
@@ -67,14 +65,9 @@ export default function ClockingPage() {
             setActiveRecord(record);
           }
         } else {
-          // If clocked out, check if it was done today. 
-          // Usually, workers only start one shift per calendar day in this context.
-          const todayStr = format(new Date(), 'yyyy-MM-dd');
-          if (record.date === todayStr) {
-            setActiveRecord(record);
-          } else {
-            setActiveRecord(null);
-          }
+          // If the latest shift is already clocked out, we set it as the active reference
+          // but handleClock will know to start a new shift because clockOut is present.
+          setActiveRecord(record);
         }
       } else {
         setActiveRecord(null);
@@ -93,14 +86,10 @@ export default function ClockingPage() {
   useEffect(() => {
     const timer = setInterval(() => {
       const now = new Date();
-      // Auto refresh on date change
-      if (format(now, 'yyyy-MM-dd') !== format(currentTime, 'yyyy-MM-dd')) {
-        fetchActiveRecord();
-      }
       setCurrentTime(now);
     }, 1000);
     return () => clearInterval(timer);
-  }, [currentTime, fetchActiveRecord]);
+  }, []);
 
   useEffect(() => {
     fetchActiveRecord();
@@ -114,7 +103,7 @@ export default function ClockingPage() {
     const todayStr = format(now, 'yyyy-MM-dd');
     const timeStr = format(now, 'HH:mm');
 
-    // Case 1: Start Shift
+    // Case 1: Start Shift (Either no record exists, or the latest one is finished)
     if (!activeRecord || activeRecord.clockOut) {
       const targetTime = parse(worker.targetClockIn, 'HH:mm', now);
       const lateThreshold = addMinutes(targetTime, 30);
@@ -155,7 +144,7 @@ export default function ClockingPage() {
         })
         .finally(() => setLoading(false));
     } 
-    // Case 2: End Shift
+    // Case 2: End Active Shift
     else if (!activeRecord.clockOut) {
       try {
         const clockInTime = parse(`${activeRecord.date} ${activeRecord.clockIn}`, 'yyyy-MM-dd HH:mm', new Date());
@@ -206,7 +195,6 @@ export default function ClockingPage() {
   if (!worker) return <div className="p-20 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" /></div>;
 
   const isShiftActive = activeRecord && !activeRecord.clockOut;
-  const isShiftDoneToday = activeRecord && activeRecord.clockOut;
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6 flex flex-col items-center font-body">
@@ -270,7 +258,7 @@ export default function ClockingPage() {
               
               <Button 
                 onClick={handleClock}
-                disabled={loading || isShiftDoneToday}
+                disabled={loading}
                 className={cn(
                   "relative w-40 h-40 md:w-48 md:h-48 rounded-full flex flex-col gap-2 md:gap-3 transition-all duration-500 shadow-2xl border-[4px]",
                   isShiftActive
@@ -284,7 +272,7 @@ export default function ClockingPage() {
                   <>
                     <Power className="w-10 h-10 md:w-12 md:h-12" />
                     <span className="font-bold text-base md:text-lg uppercase tracking-tight">
-                      {isShiftActive ? 'End Shift' : (isShiftDoneToday ? 'Shift Done' : 'Start Shift')}
+                      {isShiftActive ? 'End Shift' : 'Start Shift'}
                     </span>
                   </>
                 )}
