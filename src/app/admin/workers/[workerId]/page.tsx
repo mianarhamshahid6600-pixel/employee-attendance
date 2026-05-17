@@ -60,7 +60,7 @@ export default function WorkerDetails() {
     
     updateDoc(recordRef, updateData)
       .then(() => {
-        toast({ title: "Timeline Updated", description: updateData.isEvent ? "Marked as special event (100% OT)." : "Event status removed." });
+        toast({ title: "Timeline Updated", description: updateData.isEvent ? "Marked as special event (Overtime)." : "Event status removed." });
       })
       .catch(async (err) => {
         const error = new FirestorePermissionError({
@@ -170,7 +170,6 @@ export default function WorkerDetails() {
       }
     });
 
-    // Calculate scheduled hours based on the employee's contract
     const baseDate = new Date();
     let targetIn = parse(worker.targetClockIn, 'HH:mm', baseDate);
     let targetOut = parse(worker.targetClockOut, 'HH:mm', baseDate);
@@ -178,11 +177,11 @@ export default function WorkerDetails() {
       targetOut = addDays(targetOut, 1);
     }
     const scheduledMins = differenceInMinutes(targetOut, targetIn);
-    const scheduledHours = scheduledMins / 60 || 8; // Default to 8 if zero
+    const scheduledHours = scheduledMins / 60 || 8;
 
     const monthlyBase = Number(worker.salary) || 0;
     const hourlyRate = (monthlyBase / 30) / scheduledHours;
-    const overtimeRateMultiplier = 1.5;
+    const overtimeRateMultiplier = 1.0; // Updated to 1.0x as requested
 
     let totalLateMins = 0;
     let totalEarlyMins = 0;
@@ -202,11 +201,8 @@ export default function WorkerDetails() {
       else if (metrics.lateMins > 15) latePenaltyCount++;
     });
 
-    // Base Earned: Based on non-overtime minutes worked
     const regularMins = Math.max(0, totalExactMins - totalOvertimeMins);
     const baseEarned = (regularMins / 60) * hourlyRate;
-    
-    // Overtime Earned: Based on overtime minutes
     const overtimeEarned = (totalOvertimeMins / 60) * (hourlyRate * overtimeRateMultiplier);
     
     const totalDeductions = (latePenaltyCount * 500) + (veryLatePenaltyCount * 1000);
@@ -287,7 +283,7 @@ export default function WorkerDetails() {
                 <span>PKR {payrollSummary.baseEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1 text-green-500">
-                <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Overtime (1.5x)</span>
+                <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Overtime</span>
                 <span>+PKR {payrollSummary.overtimeEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold text-destructive">
