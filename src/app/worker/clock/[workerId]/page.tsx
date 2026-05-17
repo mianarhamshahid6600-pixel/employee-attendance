@@ -5,13 +5,14 @@ import { useDoc, useFirestore } from '@/firebase';
 import { doc, setDoc, query, collection, where, getDocs, limit, updateDoc } from 'firebase/firestore';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Power, MapPin, Loader2, ArrowLeft, LogOut, Clock } from 'lucide-react';
+import { Power, MapPin, Loader2, ArrowLeft, LogOut, Clock, RefreshCcw } from 'lucide-react';
 import { format, differenceInMinutes, parse, addMinutes, isAfter, isBefore } from 'date-fns';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { cn } from '@/lib/utils';
 
 export default function ClockingPage() {
   const { workerId } = useParams();
@@ -20,6 +21,7 @@ export default function ClockingPage() {
   const { toast } = useToast();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [activeRecord, setActiveRecord] = useState<any>(null);
 
   const workerDocRef = useMemo(() => {
@@ -29,8 +31,10 @@ export default function ClockingPage() {
 
   const { data: worker } = useDoc(workerDocRef);
 
-  const fetchTodayRecord = useCallback(async () => {
+  const fetchTodayRecord = useCallback(async (showToast = false) => {
     if (!firestore || !workerId) return;
+    if (showToast) setSyncing(true);
+    
     const todayStr = format(new Date(), 'yyyy-MM-dd');
     const q = query(
       collection(firestore, 'attendance'),
@@ -45,10 +49,15 @@ export default function ClockingPage() {
       } else {
         setActiveRecord(null);
       }
+      if (showToast) {
+        toast({ title: "Sync Complete", description: "Your attendance record is up to date." });
+      }
     } catch (err) {
       console.error("Error fetching record:", err);
+    } finally {
+      if (showToast) setSyncing(false);
     }
-  }, [firestore, workerId]);
+  }, [firestore, workerId, toast]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -164,53 +173,67 @@ export default function ClockingPage() {
             variant="ghost" 
             size="sm" 
             onClick={() => router.push('/worker/portal')}
-            className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider"
+            className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-bold uppercase tracking-wider"
           >
             <ArrowLeft className="w-3 h-3 mr-1 md:mr-1.5" /> Portals
           </Button>
           <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => fetchTodayRecord(true)}
+              disabled={syncing}
+              className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-bold uppercase tracking-wider"
+            >
+              <RefreshCcw className={cn("w-3 h-3 mr-1 md:mr-1.5", syncing && "animate-spin")} />
+              Sync
+            </Button>
             <ThemeToggle />
             <Button 
               variant="ghost" 
               size="sm" 
               onClick={() => router.push('/')} 
-              className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-semibold uppercase tracking-wider text-destructive hover:text-destructive hover:bg-destructive/10"
+              className="h-7 px-1.5 text-[9px] md:h-9 md:px-3 md:text-xs font-bold uppercase tracking-wider text-destructive hover:text-destructive hover:bg-destructive/10"
             >
               <LogOut className="w-3 h-3 mr-1 md:mr-1.5" /> Exit
             </Button>
           </div>
         </div>
 
-        <Card className="glass-card overflow-hidden border-primary/20 bg-gradient-to-br from-card to-secondary/30 relative">
+        <Card className="glass-card overflow-hidden border-primary/20 bg-gradient-to-br from-card to-secondary/30 relative shadow-2xl">
           <div className="p-6 md:p-8 flex flex-col items-center text-center gap-6 md:gap-8 relative z-10">
             <div className="space-y-1">
               <h1 className="text-lg font-bold tracking-tight text-primary uppercase">
                 {worker.name}
               </h1>
               <div className="space-y-0.5">
-                <h2 className="text-5xl md:text-6xl font-extrabold tracking-tighter tabular-nums text-foreground">
+                <h2 className="text-5xl md:text-6xl font-black tracking-tighter tabular-nums text-foreground">
                   {format(currentTime, 'hh:mm:ss')}
                 </h2>
-                <p className="text-base font-bold text-muted-foreground uppercase tracking-widest">
+                <p className="text-base font-black text-muted-foreground uppercase tracking-widest">
                   {format(currentTime, 'a')}
                 </p>
               </div>
-              <p className="text-[10px] text-muted-foreground font-semibold border-t border-white/5 pt-2 mt-2 uppercase tracking-wide">
+              <p className="text-[10px] text-muted-foreground font-bold border-t border-white/5 pt-2 mt-2 uppercase tracking-wide">
                 {format(currentTime, 'EEEE, MMMM do')}
               </p>
             </div>
 
             <div className="relative">
-              <div className={`absolute inset-0 blur-3xl rounded-full transition-all duration-700 opacity-20 ${activeRecord?.clockIn && !activeRecord?.clockOut ? 'bg-destructive scale-125' : 'bg-primary scale-125'}`} />
+              <div className={cn(
+                "absolute inset-0 blur-3xl rounded-full transition-all duration-700 opacity-20 scale-125",
+                activeRecord?.clockIn && !activeRecord?.clockOut ? 'bg-destructive' : 'bg-primary'
+              )} />
               
               <Button 
                 onClick={handleClock}
                 disabled={loading || activeRecord?.clockOut}
-                className={`relative w-40 h-40 md:w-48 md:h-48 rounded-full flex flex-col gap-2 md:gap-3 transition-all duration-500 shadow-2xl border-[4px] ${
+                className={cn(
+                  "relative w-40 h-40 md:w-48 md:h-48 rounded-full flex flex-col gap-2 md:gap-3 transition-all duration-500 shadow-2xl border-[4px]",
                   activeRecord?.clockIn && !activeRecord?.clockOut
                     ? 'bg-background hover:bg-destructive/5 border-destructive text-destructive' 
                     : 'bg-background hover:bg-primary/5 border-primary text-primary'
-                }`}
+                )}
               >
                 {loading ? (
                   <Loader2 className="w-10 h-10 animate-spin" />
@@ -249,7 +272,7 @@ export default function ClockingPage() {
           </div>
         </Card>
 
-        <Card className="glass-card p-5 md:p-6 border-white/5">
+        <Card className="glass-card p-5 md:p-6 border-white/5 shadow-lg">
           <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest text-muted-foreground mb-3 border-b border-white/5 pb-2">
             <span>Shift Target</span>
             <Clock className="w-3.5 h-3.5" />
@@ -257,11 +280,11 @@ export default function ClockingPage() {
           <div className="flex justify-between items-end">
             <div>
               <p className="text-lg md:text-xl font-bold tracking-tight">{formatToAMPM(worker.targetClockIn)}</p>
-              <p className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Start</p>
+              <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Start</p>
             </div>
             <div className="text-right">
               <p className="text-lg md:text-xl font-bold tracking-tight">{formatToAMPM(worker.targetClockOut)}</p>
-              <p className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Finish</p>
+              <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Finish</p>
             </div>
           </div>
         </Card>
