@@ -74,9 +74,9 @@ export default function WorkerDetails() {
   };
 
   const formatDuration = (mins: number) => {
-    if (mins === undefined || mins === null || mins <= 0) return '-';
+    if (mins === undefined || mins === null || mins <= 0) return '0m';
     const h = Math.floor(mins / 60);
-    const m = mins % 60;
+    const m = Math.round(mins % 60);
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   };
 
@@ -148,7 +148,7 @@ export default function WorkerDetails() {
       totalEarlyMins: 0,
       totalOvertimeMins: 0,
       totalExactMins: 0,
-      baseEarned: 0,
+      basePotential: 0,
       overtimeEarned: 0,
       totalDeductions: 0,
       netSalary: 0,
@@ -180,15 +180,13 @@ export default function WorkerDetails() {
     const scheduledHours = scheduledMins / 60 || 8;
 
     const monthlyBase = Number(worker.salary) || 0;
-    const hourlyRate = (monthlyBase / 30) / scheduledHours;
-    const overtimeRateMultiplier = 1.0; // Updated to 1.0x as requested
-
+    const dailyRate = monthlyBase / 30;
+    const hourlyRate = dailyRate / scheduledHours;
+    
     let totalLateMins = 0;
     let totalEarlyMins = 0;
     let totalOvertimeMins = 0;
     let totalExactMins = 0;
-    let latePenaltyCount = 0;
-    let veryLatePenaltyCount = 0;
 
     monthlyLogs.forEach(log => {
       const metrics = calculateShiftMetrics(log, worker);
@@ -196,17 +194,18 @@ export default function WorkerDetails() {
       totalEarlyMins += metrics.earlyGoMins;
       totalOvertimeMins += metrics.overtimeMins;
       totalExactMins += metrics.exactMins;
-
-      if (metrics.lateMins > 60) veryLatePenaltyCount++;
-      else if (metrics.lateMins > 15) latePenaltyCount++;
     });
 
-    const regularMins = Math.max(0, totalExactMins - totalOvertimeMins);
-    const baseEarned = (regularMins / 60) * hourlyRate;
-    const overtimeEarned = (totalOvertimeMins / 60) * (hourlyRate * overtimeRateMultiplier);
+    // Base potential is the flat daily rate for every day a log exists
+    const basePotential = monthlyLogs.length * dailyRate;
     
-    const totalDeductions = (latePenaltyCount * 500) + (veryLatePenaltyCount * 1000);
-    const netSalary = Math.max(0, baseEarned + overtimeEarned - totalDeductions);
+    // Deduction: (Late + Early Hours) * Hourly Rate
+    const totalDeductions = ((totalLateMins + totalEarlyMins) / 60) * hourlyRate;
+    
+    // Overtime: Total Overtime Hours * Hourly Rate (1.0x)
+    const overtimeEarned = (totalOvertimeMins / 60) * hourlyRate;
+    
+    const netSalary = Math.max(0, basePotential + overtimeEarned - totalDeductions);
 
     return {
       daysWorked: monthlyLogs.length,
@@ -214,7 +213,7 @@ export default function WorkerDetails() {
       totalEarlyMins,
       totalOvertimeMins,
       totalExactMins,
-      baseEarned,
+      basePotential,
       overtimeEarned,
       totalDeductions,
       netSalary,
@@ -275,12 +274,12 @@ export default function WorkerDetails() {
               <div className="text-4xl md:text-5xl font-bold font-headline text-primary tracking-tighter">
                 PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </div>
-              <p className="text-[9px] text-muted-foreground font-bold">Calculated from {payrollSummary.totalExactMins > 0 ? formatDuration(payrollSummary.totalExactMins) : '0h'} worked</p>
+              <p className="text-[9px] text-muted-foreground font-bold">Based on {payrollSummary.daysWorked} days of activity this month</p>
             </div>
             <div className="flex flex-col gap-2 w-full md:w-auto">
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1">
-                <span className="text-muted-foreground">Regular Hours</span>
-                <span>PKR {payrollSummary.baseEarned.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                <span className="text-muted-foreground">Days Pay</span>
+                <span>PKR {payrollSummary.basePotential.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1 text-green-500">
                 <span className="flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Overtime</span>
@@ -316,7 +315,7 @@ export default function WorkerDetails() {
         <StatItem title="Late Mins" value={formatDuration(payrollSummary.totalLateMins)} icon={<Timer className="w-3.5 h-3.5 text-orange-500" />} color="text-orange-500" />
         <StatItem title="Early Go" value={formatDuration(payrollSummary.totalEarlyMins)} icon={<History className="w-3.5 h-3.5 text-yellow-500" />} color="text-yellow-500" />
         <StatItem title="Overtime" value={formatDuration(payrollSummary.totalOvertimeMins)} icon={<TrendingUp className="w-3.5 h-3.5 text-green-500" />} color="text-green-500" />
-        <StatItem title="Net Hours" value={formatDuration(payrollSummary.totalExactMins)} icon={<Clock className="w-3.5 h-3.5 text-primary" />} color="text-primary" />
+        <StatItem title="Exact Work" value={formatDuration(payrollSummary.totalExactMins)} icon={<Clock className="w-3.5 h-3.5 text-primary" />} color="text-primary" />
       </section>
 
       <Card className="glass-card border-white/5 overflow-hidden">
@@ -337,7 +336,7 @@ export default function WorkerDetails() {
                   <TableHead className="text-[10px] uppercase font-bold text-yellow-500">Early Go</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-green-500">Overtime</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold">Special</TableHead>
-                  <TableHead className="text-[10px] uppercase font-bold text-right text-primary">Exact Work</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold text-right text-primary">Work Log</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
