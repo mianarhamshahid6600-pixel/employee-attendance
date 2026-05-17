@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "Employee": {
@@ -30,7 +29,8 @@
         "clockOut": { "type": "string", "description": "Actual clock-out time (ISO or HH:mm)" },
         "status": { "type": "string", "enum": ["on-time", "late", "very-late", "early-departure", "overtime"] },
         "workedMinutes": { "type": "number" },
-        "isEvent": { "type": "boolean", "description": "Whether this log is a special event" }
+        "isEvent": { "type": "boolean", "description": "Whether this log is marked as Overtime Event" },
+        "isAbsent": { "type": "boolean", "description": "Whether this log is marked as an Absence Event" }
       },
       "required": ["employeeId", "date", "clockIn"]
     }

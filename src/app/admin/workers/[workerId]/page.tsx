@@ -5,7 +5,7 @@ import { useDoc, useFirestore, useCollection } from '@/firebase';
 import { doc, query, collection, where, updateDoc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Clock, History, Timer, TrendingUp, Loader2, Star, Sparkles, Receipt, Wallet, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Clock, History, Timer, TrendingUp, Loader2, Star, Sparkles, Receipt, Wallet, AlertCircle, MoreVertical, Ban } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -16,6 +16,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 
 const DAYS_MAP: Record<string, number> = {
   "Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6
@@ -51,16 +52,22 @@ export default function WorkerDetails() {
     return [...logs].sort((a, b) => b.date.localeCompare(a.date));
   }, [logs]);
 
-  const toggleEventStatus = async (logId: string, currentStatus: boolean) => {
+  const updateLogTag = async (logId: string, tag: 'overtime' | 'absent' | 'none') => {
     if (!firestore) return;
     setLoadingRecordId(logId);
     
     const recordRef = doc(firestore, 'attendance', logId);
-    const updateData = { isEvent: !currentStatus };
+    const updateData = { 
+      isEvent: tag === 'overtime',
+      isAbsent: tag === 'absent'
+    };
     
     updateDoc(recordRef, updateData)
       .then(() => {
-        toast({ title: "Timeline Updated", description: updateData.isEvent ? "Marked as special event (Overtime)." : "Event status removed." });
+        toast({ 
+          title: "Timeline Updated", 
+          description: tag === 'overtime' ? "Marked as Overtime Event." : tag === 'absent' ? "Marked as Absent Event (Deduction active)." : "Special tags cleared." 
+        });
       })
       .catch(async (err) => {
         const error = new FirestorePermissionError({
@@ -113,6 +120,7 @@ export default function WorkerDetails() {
       }
 
       let lateMins = 0;
+      // If it's not a holiday and not marked as a pure overtime event, check lateness
       if (!isHoliday && !log.isEvent && isAfter(actualIn, targetIn)) {
         lateMins = differenceInMinutes(actualIn, targetIn);
       }
@@ -133,6 +141,11 @@ export default function WorkerDetails() {
             overtimeMins = exactMins - scheduledDuration;
           }
         }
+      }
+
+      // If marked as absent, work hours are zeroed out but late penalty might still apply (Dual Penalty)
+      if (log.isAbsent) {
+        return { lateMins, earlyGoMins: 0, overtimeMins: 0, exactMins: 0, isHoliday, isAbsentOverride: true, scheduledDuration };
       }
 
       return { lateMins, earlyGoMins, overtimeMins, exactMins, isHoliday };
@@ -187,17 +200,22 @@ export default function WorkerDetails() {
     let totalEarlyMins = 0;
     let totalOvertimeMins = 0;
     let totalExactMins = 0;
+    let totalAbsentPenaltyMins = 0;
 
     monthlyLogs.forEach(log => {
-      const metrics = calculateShiftMetrics(log, worker);
+      const metrics = calculateShiftMetrics(log, worker) as any;
       totalLateMins += metrics.lateMins;
       totalEarlyMins += metrics.earlyGoMins;
       totalOvertimeMins += metrics.overtimeMins;
       totalExactMins += metrics.exactMins;
+      
+      if (metrics.isAbsentOverride) {
+        totalAbsentPenaltyMins += metrics.scheduledDuration;
+      }
     });
 
     const basePotential = monthlyLogs.length * dailyRate;
-    const totalDeductions = ((totalLateMins + totalEarlyMins) / 60) * hourlyRate;
+    const totalDeductions = ((totalLateMins + totalEarlyMins + totalAbsentPenaltyMins) / 60) * hourlyRate;
     const overtimeEarned = (totalOvertimeMins / 60) * hourlyRate;
     const netSalary = Math.max(0, basePotential + overtimeEarned - totalDeductions);
 
@@ -215,7 +233,8 @@ export default function WorkerDetails() {
     };
   }, [worker, logs]);
 
-  const getStatusStyle = (status: string) => {
+  const getStatusStyle = (status: string, isAbsent?: boolean) => {
+    if (isAbsent) return 'bg-destructive/10 text-destructive border-destructive/20';
     switch (status) {
       case 'on-time': return 'bg-green-500/10 text-green-500';
       case 'late': return 'bg-orange-500/10 text-orange-500';
@@ -272,7 +291,7 @@ export default function WorkerDetails() {
             </div>
             <div className="flex flex-col gap-2 w-full md:w-auto">
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1">
-                <span className="text-muted-foreground">Days Pay</span>
+                <span className="text-muted-foreground">Worker Hours Pay</span>
                 <span>PKR {payrollSummary.basePotential.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
               </div>
               <div className="flex items-center justify-between gap-8 text-[11px] font-bold border-b border-primary/10 pb-1 text-green-500">
@@ -298,7 +317,7 @@ export default function WorkerDetails() {
               <div className="p-2 rounded-lg bg-background/50 border border-white/10"><Wallet className="w-5 h-5 text-primary" /></div>
               <div className="space-y-0.5">
                 <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Hourly Rate</p>
-                <p className="text-xl font-bold font-headline">PKR {payrollSummary.hourlyRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</p>
+                <p className="text-xl font-bold font-headline">PKR {payrollSummary.hourlyRate.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</p>
               </div>
             </div>
           </Card>
@@ -329,7 +348,7 @@ export default function WorkerDetails() {
                   <TableHead className="text-[10px] uppercase font-bold text-orange-500">Late</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-yellow-500">Early Go</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-green-500">Overtime</TableHead>
-                  <TableHead className="text-[10px] uppercase font-bold">Special</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold">Special Tag</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-right text-primary">Work Log</TableHead>
                 </TableRow>
               </TableHeader>
@@ -343,7 +362,7 @@ export default function WorkerDetails() {
                 ) : sortedLogs.map(log => {
                   const metrics = calculateShiftMetrics(log, worker);
                   return (
-                    <TableRow key={log.id} className={`border-white/5 hover:bg-white/[0.03] transition-colors ${metrics.isHoliday || log.isEvent ? 'bg-orange-500/[0.03]' : ''}`}>
+                    <TableRow key={log.id} className={`border-white/5 hover:bg-white/[0.03] transition-colors ${metrics.isHoliday || log.isEvent || log.isAbsent ? 'bg-orange-500/[0.03]' : ''}`}>
                       <TableCell className="text-muted-foreground font-bold text-[11px]">
                         <div className="flex flex-col">
                           <span>{log.date}</span>
@@ -357,27 +376,40 @@ export default function WorkerDetails() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={`text-[9px] uppercase font-bold border-none px-2 py-0.5 rounded-md ${getStatusStyle(log.status)}`}>
-                          {log.status.replace('-', ' ')}
+                        <Badge variant="outline" className={`text-[9px] uppercase font-bold border-none px-2 py-0.5 rounded-md ${getStatusStyle(log.status, log.isAbsent)}`}>
+                          {log.isAbsent ? 'ABSENT' : log.status.replace('-', ' ')}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-[11px] text-orange-500/80 font-bold">{metrics.lateMins > 0 ? formatDuration(metrics.lateMins) : '-'}</TableCell>
                       <TableCell className="text-[11px] text-yellow-500/80 font-bold">{metrics.earlyGoMins > 0 ? formatDuration(metrics.earlyGoMins) : '-'}</TableCell>
                       <TableCell className="text-[11px] text-green-500/80 font-bold">{metrics.overtimeMins > 0 ? formatDuration(metrics.overtimeMins) : '-'}</TableCell>
                       <TableCell>
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => toggleEventStatus(log.id, log.isEvent)}
-                          disabled={loadingRecordId === log.id}
-                          className={`h-7 px-2 text-[8px] font-black uppercase tracking-widest gap-1 rounded-md transition-all ${
-                            log.isEvent 
-                            ? 'bg-accent/20 text-accent hover:bg-accent/30 shadow-lg shadow-accent/10 border border-accent/20' 
-                            : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/40 border border-white/5'
-                          }`}
-                        >
-                          {loadingRecordId === log.id ? <Loader2 className="w-3 h-3 animate-spin" /> : log.isEvent ? <><Sparkles className="w-2.5 h-2.5" /> Event ON</> : <><Clock className="w-2.5 h-2.5" /> Mark Event</>}
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              disabled={loadingRecordId === log.id}
+                              className={`h-7 px-2 text-[8px] font-black uppercase tracking-widest gap-1 rounded-md transition-all ${
+                                log.isEvent || log.isAbsent
+                                ? 'bg-accent/20 text-accent hover:bg-accent/30 border border-accent/20' 
+                                : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/40 border border-white/5'
+                              }`}
+                            >
+                              {loadingRecordId === log.id ? <Loader2 className="w-3 h-3 animate-spin" /> : log.isAbsent ? <><Ban className="w-2.5 h-2.5" /> Absent</> : log.isEvent ? <><Sparkles className="w-2.5 h-2.5" /> Event</> : <><MoreVertical className="w-2.5 h-2.5" /> Mark</>}
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="glass-card">
+                            <DropdownMenuItem onClick={() => updateLogTag(log.id, 'none')} className="text-[10px] font-bold uppercase tracking-wider">None (Default)</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => updateLogTag(log.id, 'overtime')} className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                              <Sparkles className="w-3 h-3 mr-2" /> Mark Overtime
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => updateLogTag(log.id, 'absent')} className="text-[10px] font-bold uppercase tracking-wider text-destructive">
+                              <Ban className="w-3 h-3 mr-2" /> Mark Absent
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                       <TableCell className="text-right text-primary text-[11px] font-bold">{formatDuration(metrics.exactMins)}</TableCell>
                     </TableRow>
