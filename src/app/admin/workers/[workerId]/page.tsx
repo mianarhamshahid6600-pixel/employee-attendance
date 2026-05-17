@@ -57,37 +57,44 @@ export default function WorkerDetails() {
 
     try {
       const baseDate = parse(log.date, 'yyyy-MM-dd', new Date());
-      const clockInTime = parse(log.clockIn, 'HH:mm', baseDate);
-      const targetInTime = parse(employee.targetClockIn, 'HH:mm', baseDate);
       
-      let targetOutTime = parse(employee.targetClockOut, 'HH:mm', baseDate);
-      // If shift end is mathematically before shift start (e.g. 10pm to 6am), it's the next day
-      if (isBefore(targetOutTime, targetInTime)) {
-        targetOutTime = addDays(targetOutTime, 1);
+      // Scheduled Window
+      let targetIn = parse(employee.targetClockIn, 'HH:mm', baseDate);
+      let targetOut = parse(employee.targetClockOut, 'HH:mm', baseDate);
+      if (isBefore(targetOut, targetIn)) {
+        targetOut = addDays(targetOut, 1);
+      }
+      const scheduledDuration = differenceInMinutes(targetOut, targetIn);
+
+      // Actual Window
+      let actualIn = parse(log.clockIn, 'HH:mm', baseDate);
+      let actualOut = log.clockOut ? parse(log.clockOut, 'HH:mm', baseDate) : null;
+      
+      // Handle actual clock out across midnight
+      if (actualOut && isBefore(actualOut, actualIn)) {
+        actualOut = addDays(actualOut, 1);
       }
 
       let lateMins = 0;
-      if (isAfter(clockInTime, targetInTime)) {
-        lateMins = differenceInMinutes(clockInTime, targetInTime);
+      if (isAfter(actualIn, targetIn)) {
+        lateMins = differenceInMinutes(actualIn, targetIn);
       }
 
       let earlyGoMins = 0;
       let overtimeMins = 0;
       let exactMins = 0;
 
-      if (log.clockOut) {
-        let clockOutTime = parse(log.clockOut, 'HH:mm', baseDate);
-        // If clock out is mathematically before clock in, it crossed midnight
-        if (isBefore(clockOutTime, clockInTime)) {
-          clockOutTime = addDays(clockOutTime, 1);
+      if (actualOut) {
+        exactMins = differenceInMinutes(actualOut, actualIn);
+
+        // Early Departure: Left before the scheduled end time
+        if (isBefore(actualOut, targetOut)) {
+          earlyGoMins = differenceInMinutes(targetOut, actualOut);
         }
 
-        exactMins = differenceInMinutes(clockOutTime, clockInTime);
-
-        if (isBefore(clockOutTime, targetOutTime)) {
-          earlyGoMins = differenceInMinutes(targetOutTime, clockOutTime);
-        } else if (isAfter(clockOutTime, targetOutTime)) {
-          overtimeMins = differenceInMinutes(clockOutTime, targetOutTime);
+        // Overtime: Total work exceeding scheduled duration
+        if (exactMins > scheduledDuration) {
+          overtimeMins = exactMins - scheduledDuration;
         }
       }
 
@@ -138,8 +145,8 @@ export default function WorkerDetails() {
       totalOvertimeMins += metrics.overtimeMins;
       totalExactMins += metrics.exactMins;
 
-      if (log.status === 'late') latePenaltyCount++;
-      if (log.status === 'very-late') veryLatePenaltyCount++;
+      if (metrics.lateMins > 60) veryLatePenaltyCount++;
+      else if (metrics.lateMins > 15) latePenaltyCount++;
     });
 
     const dailyRate = (Number(worker.salary) || 0) / 30;
@@ -256,8 +263,8 @@ export default function WorkerDetails() {
                       <TableCell className="text-muted-foreground font-bold text-[11px]">{log.date}</TableCell>
                       <TableCell className="text-[11px]">
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-bold">IN: {formatToAMPM(log.clockIn)}</span>
-                          <span className="text-muted-foreground">OUT: {log.clockOut ? formatToAMPM(log.clockOut) : '--:--'}</span>
+                          <span className="font-bold uppercase tracking-tight">IN: {formatToAMPM(log.clockIn)}</span>
+                          <span className="text-muted-foreground uppercase tracking-tight">OUT: {log.clockOut ? formatToAMPM(log.clockOut) : '--:--'}</span>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -277,7 +284,7 @@ export default function WorkerDetails() {
             <ScrollBar orientation="horizontal" />
           </ScrollArea>
           {!logsLoading && sortedLogs.length === 0 && (
-            <div className="py-20 text-center text-muted-foreground font-medium text-sm italic">
+            <div className="py-20 text-center text-muted-foreground font-medium text-sm">
               No historical data available for this profile.
             </div>
           )}
