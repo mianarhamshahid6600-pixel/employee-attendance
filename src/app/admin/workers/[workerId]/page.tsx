@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams } from 'next/navigation';
@@ -23,12 +22,18 @@ const DAYS_MAP: Record<string, number> = {
 };
 
 export default function WorkerDetails() {
-  const { workerId } = useParams();
+  const params = useParams();
+  const workerId = typeof params?.workerId === 'string' ? params.workerId : undefined;
+  
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loadingRecordId, setLoadingRecordId] = useState<string | null>(null);
 
-  const workerDocRef = useMemo(() => firestore ? doc(firestore, 'employees', workerId as string) : null, [firestore, workerId]);
+  const workerDocRef = useMemo(() => {
+    if (!firestore || !workerId) return null;
+    return doc(firestore, 'employees', workerId);
+  }, [firestore, workerId]);
+
   const { data: worker, loading: workerLoading } = useDoc(workerDocRef);
 
   const attendanceQuery = useMemo(() => {
@@ -121,7 +126,7 @@ export default function WorkerDetails() {
       if (actualOut) {
         exactMins = differenceInMinutes(actualOut, actualIn);
 
-        // If it's a holiday or an marked event, EVERYTHING is overtime
+        // If it's a holiday or a marked event, EVERYTHING is overtime
         if (isHoliday || log.isEvent) {
           overtimeMins = exactMins;
         } else {
