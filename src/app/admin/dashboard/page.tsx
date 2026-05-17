@@ -4,65 +4,43 @@ import { useCollection, useFirestore } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { 
   Users, 
   Plus, 
-  Search, 
-  Bell, 
   Clock, 
   MapPin, 
-  TrendingUp, 
   AlertCircle, 
   Calendar, 
   Filter, 
   Download, 
   Zap, 
   BrainCircuit, 
-  Briefcase, 
   Activity,
-  ArrowUpRight,
-  ChevronDown,
   UserCheck,
-  UserX,
   Timer
 } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState, useEffect } from 'react';
 import { 
-  Bar, 
-  BarChart, 
+  Area, 
+  AreaChart, 
+  CartesianGrid, 
   XAxis, 
   YAxis, 
-  CartesianGrid, 
   Tooltip, 
-  ResponsiveContainer, 
-  Legend,
-  Cell,
-  Pie,
-  PieChart,
-  Area,
-  AreaChart,
-  Line,
-  LineChart
+  ResponsiveContainer
 } from 'recharts';
 import { 
   format, 
   parse, 
-  startOfMonth, 
-  endOfMonth, 
-  isWithinInterval, 
   differenceInMinutes, 
   isBefore, 
   addDays,
-  getDay,
   subDays
 } from 'date-fns';
-
-const COLORS = ['#6366f1', '#f59e0b', '#10b981', '#ef4444', '#06b6d4'];
 
 export default function EnterpriseDashboard() {
   const firestore = useFirestore();
@@ -165,18 +143,7 @@ export default function EnterpriseDashboard() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-          <div className="relative flex-1 lg:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input 
-              placeholder="Search employee records..." 
-              className="pl-10 h-11 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-xl focus:ring-primary/20" 
-            />
-          </div>
-          <Button variant="outline" size="icon" className="h-11 w-11 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 relative">
-            <Bell className="w-5 h-5 text-slate-600 dark:text-slate-400" />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-slate-900" />
-          </Button>
+        <div className="flex items-center gap-3">
           <Link href="/admin/workers">
             <Button className="h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-xl shadow-primary/20">
               <Plus className="w-4 h-4 mr-2" /> Add Employee
