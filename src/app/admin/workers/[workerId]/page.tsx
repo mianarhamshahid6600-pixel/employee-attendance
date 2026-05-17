@@ -1,22 +1,32 @@
+
 'use client';
 
 import { useParams } from 'next/navigation';
 import { useDoc, useFirestore, useCollection } from '@/firebase';
-import { doc, query, collection, where } from 'firebase/firestore';
+import { doc, query, collection, where, updateDoc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Clock, History, Timer, TrendingUp, Loader2, Wallet } from 'lucide-react';
+import { ArrowLeft, Clock, History, Timer, TrendingUp, Loader2, Star, Sparkles, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { format, parse, startOfMonth, endOfMonth, isWithinInterval, differenceInMinutes, isAfter, isBefore, addDays } from 'date-fns';
+import { format, parse, startOfMonth, endOfMonth, isWithinInterval, differenceInMinutes, isAfter, isBefore, addDays, getDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
+const DAYS_MAP: Record<string, number> = {
+  "Sunday": 0, "Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6
+};
 
 export default function WorkerDetails() {
   const { workerId } = useParams();
   const firestore = useFirestore();
+  const { toast } = useToast();
+  const [loadingRecordId, setLoadingRecordId] = useState<string | null>(null);
 
   const workerDocRef = useMemo(() => firestore ? doc(firestore, 'employees', workerId as string) : null, [firestore, workerId]);
   const { data: worker, loading: workerLoading } = useDoc(workerDocRef);
@@ -36,6 +46,28 @@ export default function WorkerDetails() {
     return [...logs].sort((a, b) => b.date.localeCompare(a.date));
   }, [logs]);
 
+  const toggleEventStatus = async (logId: string, currentStatus: boolean) => {
+    if (!firestore) return;
+    setLoadingRecordId(logId);
+    
+    const recordRef = doc(firestore, 'attendance', logId);
+    const updateData = { isEvent: !currentStatus };
+    
+    updateDoc(recordRef, updateData)
+      .then(() => {
+        toast({ title: "Timeline Updated", description: updateData.isEvent ? "Marked as special event (100% OT)." : "Event status removed." });
+      })
+      .catch(async (err) => {
+        const error = new FirestorePermissionError({
+          path: recordRef.path,
+          operation: 'update',
+          requestResourceData: updateData,
+        });
+        errorEmitter.emit('permission-error', error);
+      })
+      .finally(() => setLoadingRecordId(null));
+  };
+
   const formatDuration = (mins: number) => {
     if (mins === undefined || mins === null || mins <= 0) return '-';
     const h = Math.floor(mins / 60);
@@ -53,11 +85,14 @@ export default function WorkerDetails() {
   };
 
   const calculateShiftMetrics = (log: any, employee: any) => {
-    if (!employee || !log.clockIn) return { lateMins: 0, earlyGoMins: 0, overtimeMins: 0, exactMins: 0 };
+    if (!employee || !log.clockIn) return { lateMins: 0, earlyGoMins: 0, overtimeMins: 0, exactMins: 0, isHoliday: false };
 
     try {
       const baseDate = parse(log.date, 'yyyy-MM-dd', new Date());
-      
+      const logDayIndex = getDay(baseDate);
+      const holidayDayIndex = DAYS_MAP[employee.weeklyHoliday] ?? 0;
+      const isHoliday = logDayIndex === holidayDayIndex;
+
       // Scheduled Window
       let targetIn = parse(employee.targetClockIn, 'HH:mm', baseDate);
       let targetOut = parse(employee.targetClockOut, 'HH:mm', baseDate);
@@ -70,13 +105,12 @@ export default function WorkerDetails() {
       let actualIn = parse(log.clockIn, 'HH:mm', baseDate);
       let actualOut = log.clockOut ? parse(log.clockOut, 'HH:mm', baseDate) : null;
       
-      // Handle actual clock out across midnight
       if (actualOut && isBefore(actualOut, actualIn)) {
         actualOut = addDays(actualOut, 1);
       }
 
       let lateMins = 0;
-      if (isAfter(actualIn, targetIn)) {
+      if (!isHoliday && !log.isEvent && isAfter(actualIn, targetIn)) {
         lateMins = differenceInMinutes(actualIn, targetIn);
       }
 
@@ -87,20 +121,24 @@ export default function WorkerDetails() {
       if (actualOut) {
         exactMins = differenceInMinutes(actualOut, actualIn);
 
-        // Early Departure: Left before the scheduled end time
-        if (isBefore(actualOut, targetOut)) {
-          earlyGoMins = differenceInMinutes(targetOut, actualOut);
-        }
-
-        // Overtime: Total work exceeding scheduled duration
-        if (exactMins > scheduledDuration) {
-          overtimeMins = exactMins - scheduledDuration;
+        // If it's a holiday or an marked event, EVERYTHING is overtime
+        if (isHoliday || log.isEvent) {
+          overtimeMins = exactMins;
+        } else {
+          // Early Departure
+          if (isBefore(actualOut, targetOut)) {
+            earlyGoMins = differenceInMinutes(targetOut, actualOut);
+          }
+          // Regular Overtime
+          if (exactMins > scheduledDuration) {
+            overtimeMins = exactMins - scheduledDuration;
+          }
         }
       }
 
-      return { lateMins, earlyGoMins, overtimeMins, exactMins };
+      return { lateMins, earlyGoMins, overtimeMins, exactMins, isHoliday };
     } catch (e) {
-      return { lateMins: 0, earlyGoMins: 0, overtimeMins: 0, exactMins: 0 };
+      return { lateMins: 0, earlyGoMins: 0, overtimeMins: 0, exactMins: 0, isHoliday: false };
     }
   };
 
@@ -202,9 +240,9 @@ export default function WorkerDetails() {
             </Link>
             <div className="min-w-0">
               <h1 className="text-2xl md:text-3xl font-bold font-headline uppercase tracking-tighter truncate">{worker.name}</h1>
-              <div className="flex items-center gap-2 text-muted-foreground text-[10px] font-bold uppercase tracking-wider mt-0.5">
-                <Clock className="w-3.5 h-3.5 text-primary" />
-                <span>Shift: {formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}</span>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-[10px] font-bold uppercase tracking-wider mt-0.5">
+                <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-primary" /> <span>Shift: {formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}</span></div>
+                <div className="flex items-center gap-1.5"><Star className="w-3.5 h-3.5 text-orange-500" /> <span>Holiday: {worker.weeklyHoliday}</span></div>
               </div>
             </div>
           </div>
@@ -220,7 +258,6 @@ export default function WorkerDetails() {
         </Card>
       </header>
 
-      {/* Summary Stats Grid */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <StatItem title="Late Mins" value={formatDuration(payrollSummary.totalLateMins)} icon={<Timer className="w-3.5 h-3.5 text-orange-500" />} color="text-orange-500" />
         <StatItem title="Early Go" value={formatDuration(payrollSummary.totalEarlyMins)} icon={<History className="w-3.5 h-3.5 text-yellow-500" />} color="text-yellow-500" />
@@ -228,7 +265,6 @@ export default function WorkerDetails() {
         <StatItem title="Net Hours" value={formatDuration(payrollSummary.totalExactMins)} icon={<Clock className="w-3.5 h-3.5 text-primary" />} color="text-primary" />
       </section>
 
-      {/* History Matrix */}
       <Card className="glass-card border-white/5 overflow-hidden">
         <CardHeader className="p-4 md:p-6 flex flex-row items-center justify-between bg-secondary/10 border-b border-white/5">
           <CardTitle className="text-sm md:text-base font-headline flex items-center gap-2 uppercase tracking-tighter font-bold">
@@ -246,21 +282,27 @@ export default function WorkerDetails() {
                   <TableHead className="text-[10px] uppercase font-bold text-orange-500">Late</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-yellow-500">Early Go</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-green-500">Overtime</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold">Mark Event</TableHead>
                   <TableHead className="text-[10px] uppercase font-bold text-right text-primary">Exact Work</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {logsLoading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center">
+                    <TableCell colSpan={8} className="h-32 text-center">
                       <Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" />
                     </TableCell>
                   </TableRow>
                 ) : sortedLogs.map(log => {
                   const metrics = calculateShiftMetrics(log, worker);
                   return (
-                    <TableRow key={log.id} className="border-white/5 hover:bg-white/[0.03] transition-colors">
-                      <TableCell className="text-muted-foreground font-bold text-[11px]">{log.date}</TableCell>
+                    <TableRow key={log.id} className={`border-white/5 hover:bg-white/[0.03] transition-colors ${metrics.isHoliday || log.isEvent ? 'bg-orange-500/[0.03]' : ''}`}>
+                      <TableCell className="text-muted-foreground font-bold text-[11px]">
+                        <div className="flex flex-col">
+                          <span>{log.date}</span>
+                          {metrics.isHoliday && <span className="text-[8px] text-orange-500 uppercase tracking-tighter font-black">Weekly Holiday</span>}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-[11px]">
                         <div className="flex flex-col gap-0.5">
                           <span className="font-bold uppercase tracking-tight">IN: {formatToAMPM(log.clockIn)}</span>
@@ -275,6 +317,21 @@ export default function WorkerDetails() {
                       <TableCell className="text-[11px] text-orange-500/80 font-bold">{metrics.lateMins > 0 ? formatDuration(metrics.lateMins) : '-'}</TableCell>
                       <TableCell className="text-[11px] text-yellow-500/80 font-bold">{metrics.earlyGoMins > 0 ? formatDuration(metrics.earlyGoMins) : '-'}</TableCell>
                       <TableCell className="text-[11px] text-green-500/80 font-bold">{metrics.overtimeMins > 0 ? formatDuration(metrics.overtimeMins) : '-'}</TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => toggleEventStatus(log.id, log.isEvent)}
+                          disabled={loadingRecordId === log.id}
+                          className={`h-7 px-2 text-[8px] font-black uppercase tracking-widest gap-1 rounded-md transition-all ${
+                            log.isEvent 
+                            ? 'bg-accent/20 text-accent hover:bg-accent/30 shadow-lg shadow-accent/10 border border-accent/20' 
+                            : 'bg-secondary/20 text-muted-foreground hover:bg-secondary/40 border border-white/5'
+                          }`}
+                        >
+                          {loadingRecordId === log.id ? <Loader2 className="w-3 h-3 animate-spin" /> : log.isEvent ? <><Sparkles className="w-2.5 h-2.5" /> Special Event</> : <><Clock className="w-2.5 h-2.5" /> Normal Day</>}
+                        </Button>
+                      </TableCell>
                       <TableCell className="text-right text-primary text-[11px] font-bold">{formatDuration(metrics.exactMins)}</TableCell>
                     </TableRow>
                   );

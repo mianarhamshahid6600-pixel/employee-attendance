@@ -13,9 +13,10 @@
         "salary": { "type": "number", "description": "Base monthly salary" },
         "targetClockIn": { "type": "string", "description": "Expected clock-in time (HH:mm)" },
         "targetClockOut": { "type": "string", "description": "Expected clock-out time (HH:mm)" },
+        "weeklyHoliday": { "type": "string", "enum": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], "description": "Designated day off" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "email", "password", "salary", "targetClockIn", "targetClockOut"]
+      "required": ["name", "email", "password", "salary", "targetClockIn", "targetClockOut", "weeklyHoliday"]
     },
     "AttendanceRecord": {
       "title": "Attendance Record",
@@ -28,7 +29,8 @@
         "clockIn": { "type": "string", "description": "Actual clock-in time (ISO or HH:mm)" },
         "clockOut": { "type": "string", "description": "Actual clock-out time (ISO or HH:mm)" },
         "status": { "type": "string", "enum": ["on-time", "late", "very-late", "early-departure", "overtime"] },
-        "workedMinutes": { "type": "number" }
+        "workedMinutes": { "type": "number" },
+        "isEvent": { "type": "boolean", "description": "Whether this log is a special event" }
       },
       "required": ["employeeId", "date", "clockIn"]
     }

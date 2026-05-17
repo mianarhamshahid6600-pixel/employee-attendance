@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -11,13 +12,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Plus, Search, Clock, Loader2, Key, Edit2, Trash2, MoreHorizontal } from 'lucide-react';
+import { Plus, Search, Clock, Loader2, Key, Edit2, Trash2, MoreHorizontal, Calendar } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import Link from 'next/link';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { format, parse } from 'date-fns';
+
+const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export default function WorkersManagement() {
   const firestore = useFirestore();
@@ -38,7 +42,8 @@ export default function WorkersManagement() {
     password: '',
     salary: 45000,
     targetClockIn: '09:00',
-    targetClockOut: '17:00'
+    targetClockOut: '17:00',
+    weeklyHoliday: 'Sunday'
   });
 
   const handleAdd = async (e: React.FormEvent) => {
@@ -59,7 +64,7 @@ export default function WorkersManagement() {
       .then(() => {
         toast({ title: "Employee Enrolled", description: `${newWorker.name} can now log in.` });
         setIsAddOpen(false);
-        setNewWorker({ name: '', email: '', password: '', salary: 45000, targetClockIn: '09:00', targetClockOut: '17:00' });
+        setNewWorker({ name: '', email: '', password: '', salary: 45000, targetClockIn: '09:00', targetClockOut: '17:00', weeklyHoliday: 'Sunday' });
       })
       .catch(async (err) => {
         const error = new FirestorePermissionError({
@@ -83,7 +88,8 @@ export default function WorkersManagement() {
       email: selectedWorker.email,
       salary: Number(selectedWorker.salary),
       targetClockIn: selectedWorker.targetClockIn,
-      targetClockOut: selectedWorker.targetClockOut
+      targetClockOut: selectedWorker.targetClockOut,
+      weeklyHoliday: selectedWorker.weeklyHoliday
     };
 
     updateDoc(workerRef, updateData)
@@ -103,7 +109,7 @@ export default function WorkersManagement() {
   };
 
   const handleDelete = async (e: React.MouseEvent) => {
-    e.preventDefault(); // Prevent automatic close to handle it manually after async
+    e.preventDefault();
     if (!firestore || !selectedWorker) return;
 
     setLoadingAction(true);
@@ -141,7 +147,7 @@ export default function WorkersManagement() {
       <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold font-headline uppercase tracking-tighter">Employee <span className="text-primary">Directory</span></h1>
-          <p className="text-muted-foreground text-xs md:text-sm font-medium">Manage contracts and schedules.</p>
+          <p className="text-muted-foreground text-xs md:text-sm font-medium">Manage contracts, holidays and schedules.</p>
         </div>
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogTrigger asChild>
@@ -173,13 +179,26 @@ export default function WorkersManagement() {
                   <Input type="number" required value={newWorker.salary} onChange={e => setNewWorker({...newWorker, salary: Number(e.target.value)})} />
                 </div>
                 <div className="space-y-1">
+                  <Label className="text-xs">Weekly Holiday</Label>
+                  <Select value={newWorker.weeklyHoliday} onValueChange={(val) => setNewWorker({...newWorker, weeklyHoliday: val})}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select day" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DAYS_OF_WEEK.map(day => <SelectItem key={day} value={day}>{day}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
                   <Label className="text-xs">Shift Start</Label>
                   <Input type="time" required value={newWorker.targetClockIn} onChange={e => setNewWorker({...newWorker, targetClockIn: e.target.value})} />
                 </div>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Shift End</Label>
-                <Input type="time" required value={newWorker.targetClockOut} onChange={e => setNewWorker({...newWorker, targetClockOut: e.target.value})} />
+                <div className="space-y-1">
+                  <Label className="text-xs">Shift End</Label>
+                  <Input type="time" required value={newWorker.targetClockOut} onChange={e => setNewWorker({...newWorker, targetClockOut: e.target.value})} />
+                </div>
               </div>
               <Button type="submit" className="w-full bg-primary font-bold mt-4" disabled={loadingAction}>
                 {loadingAction ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
@@ -212,6 +231,7 @@ export default function WorkersManagement() {
                   <TableRow className="border-white/5 bg-secondary/20">
                     <TableHead>Employee</TableHead>
                     <TableHead>Salary</TableHead>
+                    <TableHead>Holiday</TableHead>
                     <TableHead>Schedule</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -229,6 +249,12 @@ export default function WorkersManagement() {
                         <div className="flex items-center gap-1 text-green-500 font-medium">
                           <span className="text-[10px] font-bold">PKR</span>
                           {worker.salary.toLocaleString()}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 text-orange-500 text-xs font-bold uppercase tracking-tight">
+                          <Calendar className="w-3.5 h-3.5" />
+                          {worker.weeklyHoliday}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -312,6 +338,19 @@ export default function WorkersManagement() {
                   />
                 </div>
                 <div className="space-y-1">
+                  <Label className="text-xs">Weekly Holiday</Label>
+                  <Select value={selectedWorker.weeklyHoliday} onValueChange={(val) => setSelectedWorker({...selectedWorker, weeklyHoliday: val})}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select day" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DAYS_OF_WEEK.map(day => <SelectItem key={day} value={day}>{day}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
                   <Label className="text-xs">Shift Start</Label>
                   <Input 
                     type="time" 
@@ -320,15 +359,15 @@ export default function WorkersManagement() {
                     onChange={e => setSelectedWorker({...selectedWorker, targetClockIn: e.target.value})} 
                   />
                 </div>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Shift End</Label>
-                <Input 
-                  type="time" 
-                  required 
-                  value={selectedWorker.targetClockOut} 
-                  onChange={e => setSelectedWorker({...selectedWorker, targetClockOut: e.target.value})} 
-                />
+                <div className="space-y-1">
+                  <Label className="text-xs">Shift End</Label>
+                  <Input 
+                    type="time" 
+                    required 
+                    value={selectedWorker.targetClockOut} 
+                    onChange={e => setSelectedWorker({...selectedWorker, targetClockOut: e.target.value})} 
+                  />
+                </div>
               </div>
               <Button type="submit" className="w-full bg-primary font-bold mt-4" disabled={loadingAction}>
                 {loadingAction ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
