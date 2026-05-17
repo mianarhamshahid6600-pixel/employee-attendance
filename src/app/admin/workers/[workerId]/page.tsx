@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { format, parse, startOfMonth, endOfMonth, isWithinInterval, differenceInMinutes, isAfter, isBefore, addDays } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function WorkerDetails() {
   const { workerId } = useParams();
@@ -60,6 +61,7 @@ export default function WorkerDetails() {
       const targetInTime = parse(employee.targetClockIn, 'HH:mm', baseDate);
       
       let targetOutTime = parse(employee.targetClockOut, 'HH:mm', baseDate);
+      // If shift end is mathematically before shift start (e.g. 10pm to 6am), it's the next day
       if (isBefore(targetOutTime, targetInTime)) {
         targetOutTime = addDays(targetOutTime, 1);
       }
@@ -75,6 +77,7 @@ export default function WorkerDetails() {
 
       if (log.clockOut) {
         let clockOutTime = parse(log.clockOut, 'HH:mm', baseDate);
+        // If clock out is mathematically before clock in, it crossed midnight
         if (isBefore(clockOutTime, clockInTime)) {
           clockOutTime = addDays(clockOutTime, 1);
         }
@@ -183,43 +186,46 @@ export default function WorkerDetails() {
   );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:space-y-8">
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8 font-body">
       <header className="flex flex-col gap-6">
-        <div className="flex items-center gap-3">
-          <Link href="/admin/workers">
-            <Button variant="ghost" size="icon" className="rounded-full shrink-0"><ArrowLeft className="w-5 h-5" /></Button>
-          </Link>
-          <div className="min-w-0">
-            <h1 className="text-2xl md:text-4xl font-black font-headline uppercase tracking-tighter truncate">{worker.name}</h1>
-            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium mt-1">
-              <Clock className="w-3.5 h-3.5 text-primary" />
-              <span>{formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}</span>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link href="/admin/workers">
+              <Button variant="ghost" size="icon" className="rounded-full shrink-0 h-9 w-9"><ArrowLeft className="w-5 h-5" /></Button>
+            </Link>
+            <div className="min-w-0">
+              <h1 className="text-2xl md:text-3xl font-bold font-headline uppercase tracking-tighter truncate">{worker.name}</h1>
+              <div className="flex items-center gap-2 text-muted-foreground text-[10px] font-bold uppercase tracking-wider mt-0.5">
+                <Clock className="w-3.5 h-3.5 text-primary" />
+                <span>Shift: {formatToAMPM(worker.targetClockIn)} - {formatToAMPM(worker.targetClockOut)}</span>
+              </div>
             </div>
           </div>
+          <ThemeToggle />
         </div>
 
-        <Card className="bg-primary/5 border-primary/20 p-4 rounded-2xl flex flex-col items-center md:items-end shadow-xl shadow-primary/5">
-          <p className="text-[10px] uppercase font-black text-primary/70 tracking-widest mb-1">Estimated Net Payout (Monthly)</p>
-          <div className="text-2xl md:text-3xl font-black font-headline text-primary tracking-tighter">
+        <Card className="bg-primary/5 border-primary/20 p-5 rounded-2xl flex flex-col items-center md:items-end shadow-xl shadow-primary/5">
+          <p className="text-[10px] uppercase font-bold text-primary/70 tracking-widest mb-1">Estimated Net Payout (Monthly)</p>
+          <div className="text-2xl md:text-3xl font-bold font-headline text-primary tracking-tighter">
             PKR {payrollSummary.netSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}
           </div>
-          <p className="text-[9px] text-muted-foreground font-bold mt-1 text-center md:text-right">Based on {payrollSummary.daysWorked} working days recorded</p>
+          <p className="text-[9px] text-muted-foreground font-bold mt-1 text-center md:text-right">Calculated for {payrollSummary.daysWorked} active workdays</p>
         </Card>
       </header>
 
       {/* Summary Stats Grid */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        <StatItem title="Late Hours" value={formatDuration(payrollSummary.totalLateMins)} icon={<Timer className="w-3 h-3 text-orange-500" />} color="text-orange-500" />
-        <StatItem title="Early Go" value={formatDuration(payrollSummary.totalEarlyMins)} icon={<History className="w-3 h-3 text-yellow-500" />} color="text-yellow-500" />
-        <StatItem title="Overtime" value={formatDuration(payrollSummary.totalOvertimeMins)} icon={<TrendingUp className="w-3 h-3 text-green-500" />} color="text-green-500" />
-        <StatItem title="Net Hours" value={formatDuration(payrollSummary.totalExactMins)} icon={<Clock className="w-3 h-3 text-primary" />} color="text-primary" />
+        <StatItem title="Late Mins" value={formatDuration(payrollSummary.totalLateMins)} icon={<Timer className="w-3.5 h-3.5 text-orange-500" />} color="text-orange-500" />
+        <StatItem title="Early Go" value={formatDuration(payrollSummary.totalEarlyMins)} icon={<History className="w-3.5 h-3.5 text-yellow-500" />} color="text-yellow-500" />
+        <StatItem title="Overtime" value={formatDuration(payrollSummary.totalOvertimeMins)} icon={<TrendingUp className="w-3.5 h-3.5 text-green-500" />} color="text-green-500" />
+        <StatItem title="Net Hours" value={formatDuration(payrollSummary.totalExactMins)} icon={<Clock className="w-3.5 h-3.5 text-primary" />} color="text-primary" />
       </section>
 
-      {/* History Matrix with Smooth Scroll */}
+      {/* History Matrix */}
       <Card className="glass-card border-white/5 overflow-hidden">
         <CardHeader className="p-4 md:p-6 flex flex-row items-center justify-between bg-secondary/10 border-b border-white/5">
-          <CardTitle className="text-base md:text-lg font-headline flex items-center gap-2 uppercase tracking-tighter">
-            <History className="w-5 h-5 text-accent" /> Shift Matrix
+          <CardTitle className="text-sm md:text-base font-headline flex items-center gap-2 uppercase tracking-tighter font-bold">
+            <History className="w-5 h-5 text-accent" /> Attendance Timeline
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -227,13 +233,13 @@ export default function WorkerDetails() {
             <Table>
               <TableHeader>
                 <TableRow className="border-white/5 bg-secondary/20">
-                  <TableHead className="text-[10px] uppercase font-black min-w-[100px]">Date</TableHead>
-                  <TableHead className="text-[10px] uppercase font-black min-w-[150px]">Timeline (IN/OUT)</TableHead>
-                  <TableHead className="text-[10px] uppercase font-black">Status</TableHead>
-                  <TableHead className="text-[10px] uppercase font-black text-orange-500">Late</TableHead>
-                  <TableHead className="text-[10px] uppercase font-black text-yellow-500">Early Go</TableHead>
-                  <TableHead className="text-[10px] uppercase font-black text-green-500">Overtime</TableHead>
-                  <TableHead className="text-[10px] uppercase font-black text-right text-primary">Exact Work</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold min-w-[110px]">Date</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold min-w-[150px]">Timeline (IN/OUT)</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold">Status</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold text-orange-500">Late</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold text-yellow-500">Early Go</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold text-green-500">Overtime</TableHead>
+                  <TableHead className="text-[10px] uppercase font-bold text-right text-primary">Exact Work</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -247,22 +253,22 @@ export default function WorkerDetails() {
                   const metrics = calculateShiftMetrics(log, worker);
                   return (
                     <TableRow key={log.id} className="border-white/5 hover:bg-white/[0.03] transition-colors">
-                      <TableCell className="text-muted-foreground font-bold text-xs">{log.date}</TableCell>
-                      <TableCell className="font-mono text-[10px]">
+                      <TableCell className="text-muted-foreground font-bold text-[11px]">{log.date}</TableCell>
+                      <TableCell className="text-[11px]">
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-foreground">IN: {formatToAMPM(log.clockIn)}</span>
-                          <span className="text-muted-foreground/50">OUT: {log.clockOut ? formatToAMPM(log.clockOut) : '--:--'}</span>
+                          <span className="font-bold">IN: {formatToAMPM(log.clockIn)}</span>
+                          <span className="text-muted-foreground">OUT: {log.clockOut ? formatToAMPM(log.clockOut) : '--:--'}</span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={`text-[9px] uppercase font-black border-none px-2 py-0.5 rounded-md ${getStatusStyle(log.status)}`}>
+                        <Badge variant="outline" className={`text-[9px] uppercase font-bold border-none px-2 py-0.5 rounded-md ${getStatusStyle(log.status)}`}>
                           {log.status.replace('-', ' ')}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-[10px] text-orange-500/70 font-bold">{metrics.lateMins > 0 ? formatDuration(metrics.lateMins) : '-'}</TableCell>
-                      <TableCell className="font-mono text-[10px] text-yellow-500/70 font-bold">{metrics.earlyGoMins > 0 ? formatDuration(metrics.earlyGoMins) : '-'}</TableCell>
-                      <TableCell className="font-mono text-[10px] text-green-500/70 font-bold">{metrics.overtimeMins > 0 ? formatDuration(metrics.overtimeMins) : '-'}</TableCell>
-                      <TableCell className="text-right font-mono text-primary text-[10px] font-black">{formatDuration(metrics.exactMins)}</TableCell>
+                      <TableCell className="text-[11px] text-orange-500/80 font-bold">{metrics.lateMins > 0 ? formatDuration(metrics.lateMins) : '-'}</TableCell>
+                      <TableCell className="text-[11px] text-yellow-500/80 font-bold">{metrics.earlyGoMins > 0 ? formatDuration(metrics.earlyGoMins) : '-'}</TableCell>
+                      <TableCell className="text-[11px] text-green-500/80 font-bold">{metrics.overtimeMins > 0 ? formatDuration(metrics.overtimeMins) : '-'}</TableCell>
+                      <TableCell className="text-right text-primary text-[11px] font-bold">{formatDuration(metrics.exactMins)}</TableCell>
                     </TableRow>
                   );
                 })}
@@ -271,8 +277,8 @@ export default function WorkerDetails() {
             <ScrollBar orientation="horizontal" />
           </ScrollArea>
           {!logsLoading && sortedLogs.length === 0 && (
-            <div className="py-20 text-center text-muted-foreground font-medium text-sm">
-              No shift history recorded for this employee.
+            <div className="py-20 text-center text-muted-foreground font-medium text-sm italic">
+              No historical data available for this profile.
             </div>
           )}
         </CardContent>
@@ -283,12 +289,12 @@ export default function WorkerDetails() {
 
 function StatItem({ title, value, icon, color }: { title: string, value: string, icon: React.ReactNode, color: string }) {
   return (
-    <Card className="glass-card border-white/5 bg-secondary/10 p-3 md:p-4">
-      <div className="flex items-center gap-2 mb-1">
+    <Card className="glass-card border-white/5 bg-secondary/10 p-4">
+      <div className="flex items-center gap-2 mb-1.5">
         {icon}
-        <span className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">{title}</span>
+        <span className="text-[9px] uppercase text-muted-foreground font-bold tracking-widest">{title}</span>
       </div>
-      <div className={`text-lg md:text-2xl font-black font-headline ${color}`}>
+      <div className={`text-xl md:text-2xl font-bold font-headline ${color}`}>
         {value}
       </div>
     </Card>
