@@ -2,7 +2,7 @@
 
 import { useAuth, useFirestore } from '@/firebase';
 import { useRouter, usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, BarChart3, LogOut, Menu, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
+import { LayoutDashboard, Users, BarChart3, LogOut, Menu, Trash2, AlertTriangle, Loader2, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
@@ -87,9 +87,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-card/30 backdrop-blur-xl font-body">
       <div className="p-6">
-        <Link href="/admin/dashboard" className="flex items-center gap-2 mb-8">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20">F</div>
-          <span className="text-xl font-bold tracking-tight">FlowAdmin</span>
+        <Link href="/admin/dashboard" className="flex items-center gap-2 mb-8 group">
+          <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20 group-hover:scale-105 transition-transform">
+            <Activity className="w-5 h-5" />
+          </div>
+          <span className="text-xl font-black tracking-tighter uppercase italic">Attend-<span className="text-primary">Flow</span></span>
         </Link>
         <nav className="space-y-1">
           <NavItem icon={<LayoutDashboard className="w-4 h-4" />} label="Dashboard" href="/admin/dashboard" />
@@ -153,8 +155,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile Top Nav */}
       <header className="lg:hidden flex items-center justify-between p-4 border-b border-white/5 bg-card/20 backdrop-blur-xl sticky top-0 z-50">
         <Link href="/admin/dashboard" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white">F</div>
-          <span className="text-lg font-bold tracking-tight">FlowAdmin</span>
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20">
+            <Activity className="w-4 h-4" />
+          </div>
+          <span className="text-lg font-black tracking-tighter uppercase italic">Attend-<span className="text-primary">Flow</span></span>
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />

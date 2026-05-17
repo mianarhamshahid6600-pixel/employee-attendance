@@ -1,6 +1,5 @@
-
 import Link from 'next/link';
-import { ShieldCheck, Users, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Users, ArrowRight, Activity } from 'lucide-react';
 
 export default function LandingPage() {
   return (
@@ -11,9 +10,12 @@ export default function LandingPage() {
 
       <div className="max-w-4xl w-full space-y-12 relative z-10">
         <div className="text-center space-y-4">
-          <h1 className="text-6xl font-black font-headline tracking-tighter uppercase leading-none italic">
-            Flow<span className="text-primary">Admin</span>
-          </h1>
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <Activity className="w-12 h-12 text-primary" />
+            <h1 className="text-6xl font-black font-headline tracking-tighter uppercase leading-none italic">
+              Attend-<span className="text-primary">Flow</span>
+            </h1>
+          </div>
           <p className="text-muted-foreground text-lg font-medium tracking-tight">The ultimate workforce automation engine.</p>
         </div>
 

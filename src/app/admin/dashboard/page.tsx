@@ -14,7 +14,6 @@ import {
   MapPin, 
   AlertCircle, 
   Calendar, 
-  Filter, 
   Download, 
   Zap, 
   BrainCircuit, 
@@ -132,10 +131,10 @@ export default function EnterpriseDashboard() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 mb-2">
             <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/30">
-              <Zap className="w-6 h-6" />
+              <Activity className="w-6 h-6" />
             </div>
             <h1 className="text-3xl font-black tracking-tighter uppercase italic">
-              Pulse<span className="text-primary">Ops</span>
+              Attend-<span className="text-primary">Flow</span>
             </h1>
           </div>
           <p className="text-slate-500 text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
@@ -198,9 +197,6 @@ export default function EnterpriseDashboard() {
               <CardDescription className="text-xs uppercase font-bold tracking-widest text-slate-400">Weekly workforce velocity & reliability</CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="rounded-lg h-8 text-[10px] uppercase font-black tracking-widest border-slate-200 dark:border-slate-800">
-                <Filter className="w-3 h-3 mr-2" /> Filter
-              </Button>
               <Button variant="outline" size="sm" className="rounded-lg h-8 text-[10px] uppercase font-black tracking-widest border-slate-200 dark:border-slate-800">
                 <Download className="w-3 h-3 mr-2" /> Export
               </Button>
