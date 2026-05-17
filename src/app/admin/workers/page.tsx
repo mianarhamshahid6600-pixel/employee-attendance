@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Plus, Search, Clock, Loader2, Key, Edit2, Trash2, MoreHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
@@ -102,7 +102,8 @@ export default function WorkersManagement() {
       .finally(() => setLoadingAction(false));
   };
 
-  const handleDelete = async () => {
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.preventDefault(); // Prevent automatic close to handle it manually after async
     if (!firestore || !selectedWorker) return;
 
     setLoadingAction(true);
@@ -112,6 +113,7 @@ export default function WorkersManagement() {
       .then(() => {
         toast({ title: "Employee Removed", description: "Record has been deleted from the directory." });
         setIsDeleteOpen(false);
+        setSelectedWorker(null);
       })
       .catch(async (err) => {
         const error = new FirestorePermissionError({
@@ -135,7 +137,7 @@ export default function WorkersManagement() {
   const filteredWorkers = workers?.filter(w => w.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:space-y-8">
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8 font-body">
       <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold font-headline uppercase tracking-tighter">Employee <span className="text-primary">Directory</span></h1>
@@ -143,7 +145,7 @@ export default function WorkersManagement() {
         </div>
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto bg-primary text-white hover:bg-primary/90 rounded-lg"><Plus className="w-4 h-4 mr-2" /> Enroll Worker</Button>
+            <Button className="w-full sm:w-auto bg-primary text-white hover:bg-primary/90 rounded-lg text-sm"><Plus className="w-4 h-4 mr-2" /> Enroll Worker</Button>
           </DialogTrigger>
           <DialogContent className="glass-card sm:max-w-[425px]">
             <DialogHeader>
@@ -238,7 +240,7 @@ export default function WorkersManagement() {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Link href={`/admin/workers/${worker.id}`}>
-                            <Button variant="ghost" size="sm" className="text-accent hover:text-accent hover:bg-accent/10">Logs</Button>
+                            <Button variant="ghost" size="sm" className="text-accent hover:text-accent hover:bg-accent/10 h-8 text-xs">Logs</Button>
                           </Link>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -269,7 +271,7 @@ export default function WorkersManagement() {
             <ScrollBar orientation="horizontal" />
           </ScrollArea>
           {!loading && (!filteredWorkers || filteredWorkers.length === 0) && (
-            <div className="py-12 text-center text-muted-foreground italic text-sm">No workers found.</div>
+            <div className="py-12 text-center text-muted-foreground text-sm">No workers found.</div>
           )}
         </CardContent>
       </Card>
@@ -342,15 +344,15 @@ export default function WorkersManagement() {
         <AlertDialogContent className="glass-card">
           <AlertDialogHeader>
             <AlertDialogTitle className="font-headline uppercase tracking-tighter">Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="text-sm">
               This will permanently remove <strong>{selectedWorker?.name}</strong> from the database. Their attendance logs will remain, but they will no longer be able to log in.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-lg">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-lg text-sm" disabled={loadingAction}>Cancel</AlertDialogCancel>
             <AlertDialogAction 
               onClick={handleDelete} 
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-lg"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-lg text-sm"
               disabled={loadingAction}
             >
               {loadingAction ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}

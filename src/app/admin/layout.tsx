@@ -15,7 +15,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  // Don't show sidebar on login page
   if (pathname === '/admin/login') {
     return <>{children}</>;
   }
@@ -35,7 +34,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-card/30 backdrop-blur-xl">
+    <div className="flex flex-col h-full bg-card/30 backdrop-blur-xl font-body">
       <div className="p-6">
         <Link href="/admin/dashboard" className="flex items-center gap-2 mb-8">
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20">F</div>

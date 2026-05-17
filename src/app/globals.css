@@ -54,13 +54,26 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-body;
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-headline;
+    font-style: normal !important;
+  }
+  p, span, div, table, td, th, input, button {
+    @apply font-body;
+    font-style: normal !important;
   }
 }
 
 .glass-card {
   @apply bg-card/60 backdrop-blur-md border border-white/10 shadow-xl dark:bg-card/40;
+}
+
+.font-body {
+  font-family: var(--font-poppins), sans-serif;
+}
+
+.font-headline {
+  font-family: var(--font-poppins), sans-serif;
 }
