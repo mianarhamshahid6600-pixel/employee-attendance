@@ -134,7 +134,7 @@ export default function EnterpriseDashboard() {
               <Activity className="w-6 h-6" />
             </div>
             <h1 className="text-3xl font-black tracking-tighter uppercase italic">
-              Attend-<span className="text-primary">Flow</span>
+              EM-<span className="text-primary">Flow</span>
             </h1>
           </div>
           <p className="text-slate-500 text-sm font-semibold uppercase tracking-widest flex items-center gap-2">

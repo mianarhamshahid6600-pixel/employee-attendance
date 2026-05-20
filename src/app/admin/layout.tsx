@@ -234,7 +234,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20 group-hover:scale-105 transition-transform">
             <Activity className="w-5 h-5" />
           </div>
-          <span className="text-xl font-black tracking-tighter uppercase italic">Attend-<span className="text-primary">Flow</span></span>
+          <span className="text-xl font-black tracking-tighter uppercase italic">EM-<span className="text-primary">Flow</span></span>
         </Link>
         <nav className="space-y-1">
           <NavItem icon={<LayoutDashboard className="w-4 h-4" />} label="Dashboard" href="/admin/dashboard" />
@@ -310,7 +310,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white shadow-lg shadow-primary/20">
             <Activity className="w-4 h-4" />
           </div>
-          <span className="text-lg font-black tracking-tighter uppercase italic">Attend-<span className="text-primary">Flow</span></span>
+          <span className="text-lg font-black tracking-tighter uppercase italic">EM-<span className="text-primary">Flow</span></span>
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
